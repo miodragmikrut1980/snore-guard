@@ -1,3 +1,10 @@
+## v0.10.4 — Alarm effectiveness and adaptive AI insights
+
+- Pooled observed response over 7/30 calendar days, prior period comparison, separate groups by alert mode and smart follow-up configuration.
+- Weighted time-to-return among measured returns; incomplete observations and 10-minute no-return follow-ups displayed separately.
+- Session-level adaptation decision counters (not accuracy or confirmed false alarms), persisted in history and backup; adaptive switch included in settings backup.
+- Fix response-record validation for up to two skipped follow-up notifications per three-step series.
+
 ## v0.10.3 — Night analytics and trends
 
 - Native hourly rows show detections and posted notifications separately, with direct access to retained clips and their review actions.

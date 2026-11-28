@@ -64,7 +64,8 @@ class SessionStore(context: Context) {
         modelActive: Boolean,
         maxInferenceGapMs: Long = 0L,
         inferenceGaps5s: Int = 0,
-        responseSnapshot: AlertResponseTracker.Snapshot? = null
+        responseSnapshot: AlertResponseTracker.Snapshot? = null,
+        adaptiveSnapshot: AdaptiveDecisionStats.Snapshot? = null
     ) = synchronized(lock) {
         val active = activeOrNull() ?: return@synchronized
         active.put("maxInferenceGapMs", maxInferenceGapMs.coerceAtLeast(0L))
@@ -77,6 +78,7 @@ class SessionStore(context: Context) {
             .put("lastScore", lastScore.toDouble())
             .put("modelActive", modelActive)
         responseSnapshot?.let { active.put("alertResponse", AlertResponseRecord.encode(it)) }
+        adaptiveSnapshot?.let { active.put("adaptiveStats", AdaptiveDecisionStats.encode(it)) }
         prefs.edit().putString("active", active.toString()).apply()
     }
 
@@ -180,6 +182,7 @@ class SessionStore(context: Context) {
                 .put("alertMode", settings.alertMode.name)
                 .put("phoneVibration", settings.phoneVibration)
                 .put("smartFollowups", settings.smartFollowups)
+                .put("adaptiveDetection", settings.adaptiveDetection)
                 .put("windowStart", settings.windowStartMinutes)
                 .put("windowEnd", settings.windowEndMinutes))
             .toString(2)
@@ -231,6 +234,7 @@ class SessionStore(context: Context) {
                 require(NightHours.allLabels().all { alerts.optInt(it, 0) in 0..1_000_000 })
             }
             if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
+            if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
             validateOffsets(obj)
             received.add(JSONObject(obj.toString()).also { AlertResponseRecord.finishInterrupted(it) })
         }
@@ -287,6 +291,7 @@ class SessionStore(context: Context) {
                 require(NightHours.allLabels().all { alerts.optInt(it, 0) in 0..1_000_000 })
             }
             if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
+            if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
             validateOffsets(obj)
             received.add(JSONObject(obj.toString()).also { AlertResponseRecord.finishInterrupted(it) })
         }
@@ -339,6 +344,7 @@ class SessionStore(context: Context) {
             if (preferences.has("windowStart")) settings.windowStartMinutes = startMinutes
             if (preferences.has("windowEnd")) settings.windowEndMinutes = endMinutes
             if (preferences.has("smartFollowups")) settings.smartFollowups = preferences.optBoolean("smartFollowups", false)
+            if (preferences.has("adaptiveDetection")) settings.adaptiveDetection = preferences.optBoolean("adaptiveDetection", true)
             if (preferences.has("phoneVibration")) {
                 settings.phoneVibration = preferences.optBoolean("phoneVibration")
             }

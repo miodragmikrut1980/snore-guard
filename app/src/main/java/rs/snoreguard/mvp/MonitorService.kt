@@ -41,6 +41,7 @@ class MonitorService : Service() {
     private var activeWindowEnd = LocalTime.of(8, 0)
     private var saveClips = false
     private var smartFollowups = false
+    private var adaptiveEnabled = false
     private var response = AlertResponseTracker { SystemClock.elapsedRealtime() }
 
     private fun allowedNow(): Boolean =
@@ -128,6 +129,7 @@ class MonitorService : Service() {
         activeMode = preferences.alertMode
         saveClips = preferences.saveSnoreClips && !test
         smartFollowups = preferences.smartFollowups && !test
+        adaptiveEnabled = preferences.adaptiveDetection
         response = AlertResponseTracker { SystemClock.elapsedRealtime() }
         stoppedByUser = false
         alertBurst = newBurst(activeMode)
@@ -146,14 +148,17 @@ class MonitorService : Service() {
         var classifier: YamnetSnoreDetector? = null
         var clipCapture: SnoreClipCapture? = null
         var lastScore = 0f
+        val adaptiveStats = AdaptiveDecisionStats()
+        var profileSamples = 0
         val analysisGaps = AnalysisHeartbeat()
         var finishReason = if (sessionTesting) "Test je završen" else "Izabrani interval je završen"
         try {
             val detector = YamnetSnoreDetector(this)
             classifier = detector
-            val profile = if (Settings(this).adaptiveDetection) {
+            val profile = if (adaptiveEnabled) {
                 ReviewedClipProfile.load(clipStore, detector::classifyScores) { recording && allowedNow() }
             } else AdaptiveSnoreProfile(emptyList())
+            profileSamples = profile.sampleCount
             if (!recording || !allowedNow()) return
             clipCapture = SnoreClipCapture(clipStore, saveClips) { message -> store.fail(message) }
             val minBytes = AudioRecord.getMinBufferSize(SAMPLE_RATE,
@@ -180,7 +185,8 @@ class MonitorService : Service() {
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon ne snima" }
             store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
-                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot())
+                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
+                adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
 
             // YAMNet requires 15,600 samples (~975 ms). Re-analyse every
             // 4,000 NEW samples (250 ms), retaining the previous 11,600.
@@ -226,7 +232,10 @@ class MonitorService : Service() {
                 lastScore = scores[YamnetSnoreDetector.SNORE_INDEX]
                 val completedAt = SystemClock.elapsedRealtime()
                 analysisGaps.record(completedAt)
-                val snore = lastScore >= profile.threshold(scores, activeSensitivity.modelThreshold)
+                val baseline = activeSensitivity.modelThreshold
+                val adjusted = profile.threshold(scores, baseline)
+                adaptiveStats.observe(lastScore, baseline, adjusted)
+                val snore = lastScore >= adjusted
                 if (!sessionTesting) response.frame(snore,
                     kotlin.math.abs(completedAt - (audioStartElapsed + sampleTimeMs)) <= AlertResponseTracker.MAX_GAP_MS)
                 if (snore) lastPositiveRealtime = SystemClock.elapsedRealtime()
@@ -247,13 +256,15 @@ class MonitorService : Service() {
                     clipCapture.trigger()
                     store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
-                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot())
+                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
+                adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
                     mainHandler.post { if (recording) alertBurst.start() }
                 }
                 if (engine.analysedFrames % 20 == 0) {
                     store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
-                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot())
+                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
+                adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
                 }
             }
         } catch (e: Exception) {
@@ -274,7 +285,8 @@ class MonitorService : Service() {
             wakeLock = null
             store.update(engine, lastScore, modelActive = classifier != null,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
-                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot())
+                inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
+                adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
             store.saveFinalResponse(response.finish())
             store.finish(if (stoppedByUser) "Ručno zaustavljeno" else finishReason)
             isActive = false

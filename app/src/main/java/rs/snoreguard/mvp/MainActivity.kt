@@ -620,7 +620,7 @@ class MainActivity : Activity() {
         val history = records()
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
-        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}" } +
+        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}" } +
             "|$sensitivity|$today|$trendDays"
         if (signature == lastHistorySignature) return
         lastHistorySignature = signature
@@ -658,6 +658,61 @@ class MainActivity : Activity() {
             "\n${summary.sessions} sesija · ${NightReport.decimal(summary.hours)} h analize\n$delta\n" +
             "Ista podešena osetljivost; ≥30 min i ≥80% pokrivenosti po sesiji. " +
             "Adaptivna detekcija može menjati rezultate. Nije medicinsko merenje."
+        showAlarmInsights(history, from, now, previousFrom, sensitivity)
+    }
+
+    private fun showAlarmInsights(history: List<JSONObject>, from: Long, now: Long,
+                                  previousFrom: Long, sensitivity: String) {
+        val sessions = history.filter { !it.optBoolean("isTest") }.mapNotNull { row ->
+            val response = AlertResponseRecord.read(row) ?: return@mapNotNull null
+            AlarmInsights.Session(row.optLong("start"), row.optString("sensitivity"),
+                row.optString("alertMode", "Nepoznat"), row.opt("smartFollowups") as? Boolean, response)
+        }
+        val selected = AlarmInsights.select(sessions, from, now, sensitivity)
+        val s = AlarmInsights.summarize(selected)
+        val previous = AlarmInsights.summarize(AlarmInsights.select(sessions, previousFrom, from - 1, sensitivity))
+        fun pct(value: Double?) = value?.let { NightReport.decimal(it) + "%" } ?: "—"
+        fun duration(value: Double?): String = value?.let {
+            val sec = kotlin.math.round(it).toLong()
+            "${sec / 60} min ${sec % 60} s"
+        } ?: "—"
+        val difference = if (s.settledPercent != null && previous.settledPercent != null)
+            NightReport.decimal(s.settledPercent!! - previous.settledPercent!!) + " procentnih poena"
+            else "Nema uporedivog prethodnog perioda"
+        findViewById<TextView>(R.id.alarmInsightsSummary).text =
+            "$trendDays dana · ${s.sessions} sesija sa podacima\n" +
+            "Smirivanje u prvih 30 s: ${pct(s.settledPercent)} (${s.settled}/${s.assessed})\n" +
+            "Bez povratka do 60 s od alarma: ${pct(s.quietPercent)}\n" +
+            "Prosečno trajanje tišine do povratka: ${duration(s.meanQuietSeconds)} (${s.measuredReturns} izmerenih povrataka)\n" +
+            "Bez povratka tokom 10 min: ${s.noReturn10m}\n" +
+            "Neprocenjene serije: ${s.inconclusive + s.pending}; prekinuta/nepotpuna praćenja povratka: ${s.interrupted+s.timingPending}\n" +
+            "Promena: $difference\n" +
+            "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
+        val groups = selected.groupBy { it.mode to it.smart }.entries.sortedBy { it.key.first + it.key.second }
+        findViewById<AnalyticsRowsView>(R.id.alarmModeComparison).render(groups.map { (key, rows) ->
+            val r = AlarmInsights.summarize(rows)
+            val mode = AlertMode.values().firstOrNull { it.name == key.first }?.name ?: "Nepoznat režim"
+            val smart = when(key.second) { true -> "pametni nastavak uključen"; false -> "pametni nastavak isključen"; null -> "pametni nastavak nepoznat" }
+            AnalyticsRowsView.Row("$mode · $smart", r.settledPercent,
+                "Smirivanje: ${pct(r.settledPercent)} (${r.settled}/${r.assessed})",
+                secondaryLabel = "Prosečna tišina: ${duration(r.meanQuietSeconds)} · ${r.measuredReturns} povrataka")
+        })
+        val rows = history.filter { !it.optBoolean("isTest") && it.optLong("start") in from..now &&
+            it.optString("sensitivity") == sensitivity }
+        val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
+        val on = stats.filter { it.enabled }
+        val off = stats.size - on.size
+        val evaluated = on.sumOf { it.evaluated.toLong() }
+        val rejected = on.sumOf { it.rejected.toLong() }
+        val added = on.sumOf { it.added.toLong() }
+        findViewById<TextView>(R.id.adaptiveInsightsSummary).text =
+            if (stats.isEmpty()) "Podaci o promenama odluka dostupni su od v0.10.4, nakon nove noćne sesije."
+            else "Sesije: ${on.size} sa adaptacijom, $off bez adaptacije; ${rows.size - stats.size} bez merenja.\n" +
+                "Analizirano AI prozora sa adaptacijom: $evaluated\n" +
+                "Bazne pozitivne odluke promenjene u negativne: $rejected\n" +
+                "Bazne negativne odluke promenjene u pozitivne: $added\n" +
+                "Najviše korišćenih ocenjenih primera: ${on.maxOfOrNull { it.examples } ?: 0}\n" +
+                "Ovo su promene odluke AI prozora, ne potvrđene greške ili sprečeni alarmi. Tačnost zavisi od proverenih snimaka."
     }
 
     private fun showHourlyClips(clips: List<SnoreClip>) {

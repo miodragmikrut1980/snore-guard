@@ -30,7 +30,7 @@ object AlertResponseRecord {
         val s = AlertResponseTracker.Snapshot(values[0], values[1], values[2], values[3],
             values[4], values[5], values[6])
         if (s.pending !in 0..1 || s.started != s.assessed + s.inconclusive + s.pending ||
-            s.smartSuppressed > s.started) return null
+            s.smartSuppressed > 2L * s.started) return null
         if (!obj.has("timing")) return s
         val raw = obj.optJSONObject("timing") ?: return null
         val v = timingColumns.map { key ->
