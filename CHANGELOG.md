@@ -1,3 +1,9 @@
+## v0.10.3 — Night analytics and trends
+
+- Native hourly rows show detections and posted notifications separately, with direct access to retained clips and their review actions.
+- 7/30 calendar-day trends with weighted rates, comparison to the prior period, missing-day distinction and consistent coverage/sensitivity filters.
+- Clip reviews in night analytics are restricted to the selected session. No watch-delivery or clinical claims.
+
 ## v0.10.2 — Experimental local adaptive detection
 
 - Reviewed WAV clips now inform a bounded, similarity-based detection threshold on the next session. Two distinct matching examples are required; conflicting evidence uses the default threshold.

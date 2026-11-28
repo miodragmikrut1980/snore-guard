@@ -175,14 +175,14 @@
                 android:layout_height="wrap_content"
                 android:text="Satna statistika dostupna nakon nove sesije."
                 android:textColor="@color/text_secondary" android:textSize="13sp" />
-            <rs.snoreguard.mvp.SnoreBarChartView android:id="@+id/hourlyChart"
-                android:layout_width="match_parent" android:layout_height="190dp"
+            <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/hourlyChart"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:contentDescription="Grafikon hrkanja od 22 do 08 časova" />
         </LinearLayout>
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="POREĐENJE PRETHODNIH NOĆI" android:letterSpacing="0.10"
+            android:layout_marginTop="26dp" android:text="TRENDOVI 7 / 30 DANA" android:letterSpacing="0.10"
             android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="@color/text_secondary" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="16dp"
@@ -190,20 +190,15 @@
             <TextView android:id="@+id/comparisonDetails" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Još nema dovoljno podataka za poređenje."
                 android:textColor="@color/text_secondary" android:textSize="13sp" />
-            <rs.snoreguard.mvp.SnoreBarChartView android:id="@+id/comparisonChart"
-                android:layout_width="match_parent" android:layout_height="190dp"
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                <Button android:id="@+id/trend7" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="7 dana" android:textAllCaps="false" />
+                <Button android:id="@+id/trend30" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:layout_marginStart="8dp" android:text="30 dana" android:textAllCaps="false" />
+            </LinearLayout>
+            <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/comparisonChart"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:contentDescription="Grafikon događaja po analiziranom satu za uporedive noći" />
         </LinearLayout>
-        <TextView android:id="@+id/alertTimeline" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp"
-            android:text="Obaveštenja po satima: dostupno za nove sesije." android:textColor="@color/text_primary" android:textSize="14sp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:text="Trendovi 7 / 30 dana" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:textSize="23sp" />
-        <TextView android:id="@+id/trendSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp"
-            android:text="Nema dovoljno podataka." android:textColor="@color/text_primary" android:textSize="14sp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="26dp" android:text="PRETHODNE NOĆI" android:letterSpacing="0.10"
             android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="@color/text_secondary" />

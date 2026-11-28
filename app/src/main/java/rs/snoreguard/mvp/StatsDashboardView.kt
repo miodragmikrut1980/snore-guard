@@ -161,7 +161,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             if(t!=null) metricRow(details,"Povratak do 10 min",t.returns.toString())
             addText(details,"Smirivanje = najmanje 10 s bez detekcije u prvih 30 s. Procena početnog odgovora traje 60 s.",12f,muted,top=8)
         }
-        addText(details,"Ocene svih sačuvanih snimaka",15f,main,true,12)
+        addText(details,"Ocene snimaka iz izabrane sesije",15f,main,true,12)
         metricRow(details,"Hrkanje / lažni alarm","${reviews.snore} / ${reviews.falseAlarm}")
         metricRow(details,"Nejasni / neocenjeni","${reviews.uncertain} / ${reviews.unreviewed}")
         metricRow(details,"Potvrđeni među jasno ocenjenim",reviews.confirmedPercent?.let { "$it% (n=${reviews.reviewed})" } ?: "—")

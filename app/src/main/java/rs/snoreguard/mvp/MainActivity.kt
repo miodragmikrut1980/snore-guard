@@ -55,8 +55,8 @@ class MainActivity : Activity() {
     private lateinit var alertStats: TextView
     private lateinit var history: TextView
     private lateinit var errors: TextView
-    private lateinit var hourlyChart: SnoreBarChartView
-    private lateinit var comparisonChart: SnoreBarChartView
+    private lateinit var hourlyChart: AnalyticsRowsView
+    private lateinit var comparisonChart: AnalyticsRowsView
     private lateinit var hourlyDetails: TextView
     private lateinit var comparisonDetails: TextView
     private lateinit var exportStatus: TextView
@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private var selectedNightStart: Long? = null
     private var selectedNightEnd: Long? = null
     private var lastHistorySignature = ""
+    private var trendDays = 7
     private var lastClipSignature = ""
     private val handler = Handler(Looper.getMainLooper())
     private var pendingAction: String? = null
@@ -134,6 +135,9 @@ class MainActivity : Activity() {
         errors = findViewById(R.id.errorText)
         hourlyChart = findViewById(R.id.hourlyChart)
         comparisonChart = findViewById(R.id.comparisonChart)
+        trendDays = savedInstanceState?.getInt("trendDays", 7)?.takeIf { it == 30 } ?: 7
+        findViewById<Button>(R.id.trend7).setOnClickListener { trendDays = 7; refresh() }
+        findViewById<Button>(R.id.trend30).setOnClickListener { trendDays = 30; refresh() }
         hourlyDetails = findViewById(R.id.hourlyDetails)
         comparisonDetails = findViewById(R.id.comparisonDetails)
         exportStatus = findViewById(R.id.exportStatus)
@@ -314,6 +318,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("tab", currentTab)
+        outState.putInt("trendDays", trendDays)
         selectedNightStart?.let { outState.putLong("selectedStart", it) }
         selectedNightEnd?.let { outState.putLong("selectedEnd", it) }
         super.onSaveInstanceState(outState)
@@ -386,36 +391,6 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.morningSummary).text = "POSLEDNJA ZAVRŠENA SESIJA\n\n" + sessionSummary(rows.firstOrNull())
         findViewById<Button>(R.id.openMorningStats).isEnabled = rows.isNotEmpty()
         findViewById<TextView>(R.id.selectedNightSummary).text = sessionSummary(item)
-        val alarms = item?.optJSONObject("hourlyNotifications")
-        val hourly = item?.optJSONObject("hourly")
-        findViewById<TextView>(R.id.alertTimeline).text = if (item == null || alarms == null || hourly == null)
-            "Vremenska linija alarma: dostupna za sesije od v0.9.0. Satno hrkanje ostaje u grafikonu."
-        else {
-            val hours = NightHours.labelsForWindow(item.optInt("windowStart",1320).coerceIn(0,1439),
-                item.optInt("windowEnd",480).coerceIn(0,1439))
-            "VREMENSKA LINIJA PO SATIMA\nHrkanja / poslata obaveštenja\n" +
-                hours.joinToString("\n") { hour -> "$hour:00   ${hourly.optInt(hour)}  /  ${alarms.optInt(hour)}" } +
-                "\nNula označava odsustvo zapisa, ne dokaz kontinuiranog praćenja ili odsustva hrkanja."
-        }
-        val signature = rows.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}" } +
-            "|" + (item?.optString("sensitivity") ?: "") + "|" + java.time.LocalDate.now()
-        if (signature == lastHistorySignature) return
-        lastHistorySignature = signature
-        val sensitivity = item?.optString("sensitivity").orEmpty()
-        val nights = rows.mapNotNull { row ->
-            val r = NightReport.metrics(row) ?: return@mapNotNull null
-            HistoryTrends.Night(row.optLong("start"), row.optString("sensitivity"), row.optInt("episodes"), r.analysedHours, r.coverage)
-        }
-        val zone = java.time.ZoneId.systemDefault()
-        val today = java.time.LocalDate.now(zone)
-        fun trend(days: Long): String {
-            val from = today.minusDays(days - 1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val summary = HistoryTrends.summarize(nights, from, System.currentTimeMillis(), sensitivity)
-            return "$days dana: " + (summary.eventsPerHour?.let { NightReport.decimal(it) + " događaja/h" } ?: "nema podataka") +
-                " • ${summary.sessions} sesija • " + NightReport.decimal(summary.hours) + " h analize"
-        }
-        findViewById<TextView>(R.id.trendSummary).text = trend(7) + "\n\n" + trend(30) +
-            "\n\nIsta osetljivost kao izabrana sesija; minimum 30 min i 80% pokrivenosti. Dani bez merenja nisu nula."
     }
 
     private fun requirePermissionsThen(action: String) {
@@ -616,50 +591,85 @@ class MainActivity : Activity() {
     }
 
     private fun showCharts(latest: JSONObject?) {
+        val zone = java.time.ZoneId.systemDefault()
+        val start = latest?.optLong("start") ?: 0L
+        val end = latest?.optLong("end") ?: 0L
         val hourly = latest?.optJSONObject("hourly")
-        val labels = NightHours.labelsForWindow(
-            latest?.optInt("windowStart", 22 * 60) ?: 22 * 60,
-            latest?.optInt("windowEnd", 8 * 60) ?: 8 * 60
-        )
-        hourlyChart.showSeries(labels, labels.map { hourly?.optInt(it, 0) ?: 0 }, hourly != null)
-        hourlyDetails.text = if (hourly == null) {
-            "Satna statistika postoji tek za sesije snimljene verzijom v0.5.0 i novijom."
-        } else {
-            "Prepoznata pojedinačna hrkanja po satu: ${labels.sumOf { hourly.optInt(it, 0) }}. " +
-                "Grafikon nije medicinsko merenje."
+        val alarms = latest?.optJSONObject("hourlyNotifications")
+        val clips = clipStore.list().filter { NightTimelineData.inSession(it.recordedAt, start, end) }
+        val hours = NightTimelineData.hours(start, end, zone)
+        val byHour = clips.groupBy { NightTimelineData.hourOf(it.recordedAt, zone) }
+        val rows = hours.map { hour ->
+            val count = hourly?.optInt(hour)
+            val sent = alarms?.optInt(hour)
+            val audio = byHour[hour].orEmpty()
+            AnalyticsRowsView.Row("$hour:00 – ${(hour.toInt() + 1).rem(24).toString().padStart(2, '0')}:00",
+                count?.toDouble(), count?.let { "Hrkanja: $it" } ?: "Hrkanja: nema podataka",
+                sent?.toDouble(), sent?.let { "Poslata obaveštenja: $it" } ?: "Obaveštenja: nema podataka",
+                if (audio.isEmpty()) "" else "Snimci · ${audio.size}")
         }
+        hourlyChart.render(rows) { index ->
+            val audio = hours.getOrNull(index)?.let { byHour[it] }.orEmpty()
+            if (audio.isNotEmpty()) showHourlyClips(audio)
+        }
+        hourlyDetails.text = if (latest == null) "Izaberi završenu sesiju."
+            else "Hrkanja i obaveštenja prikazani su odvojeno. Dodirni dugme Snimci za taj sat. " +
+                "Nula znači da nema zabeleženog događaja, ne nužno da je ceo sat analiziran. " +
+                "Snimci su dostupni samo za sačuvane isečke."
 
-        val recent = mutableListOf<JSONObject>()
-        val history = store.history()
-        for (i in 0 until history.length()) {
-            val item = history.optJSONObject(i) ?: continue
-            // Legacy versions used a different event definition: never compare them.
-            if (item.optString("detectorVersion") != "breaths_v1") continue
-            val metric = NightReport.metrics(item) ?: continue
-            if (metric.score == null) continue
-            if (latest != null && item.optString("sensitivity") != latest.optString("sensitivity")) continue
-            if (recent.isNotEmpty() && item.optString("sensitivity") != recent.first().optString("sensitivity")) continue
-            recent.add(item)
-            if (recent.size == 7) break
+        val history = records()
+        val sensitivity = latest?.optString("sensitivity").orEmpty()
+        val today = java.time.LocalDate.now(zone)
+        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}" } +
+            "|$sensitivity|$today|$trendDays"
+        if (signature == lastHistorySignature) return
+        lastHistorySignature = signature
+        val nights = history.mapNotNull { row ->
+            val metrics = NightReport.metrics(row) ?: return@mapNotNull null
+            HistoryTrends.Night(row.optLong("start"), row.optString("sensitivity"),
+                row.optInt("episodes"), metrics.analysedHours, metrics.coverage)
         }
-        val sorted = recent.reversed()
-        val smallDate = SimpleDateFormat("dd.MM", Locale.forLanguageTag("sr-RS"))
-        comparisonChart.showSeries(
-            sorted.map { smallDate.format(Date(it.optLong("start"))) },
-            sorted.map { kotlin.math.round(NightReport.metrics(it)!!.eventsPerHour).toInt() },
-            sorted.isNotEmpty(), unit = "događaja po analiziranom satu"
-        )
-        comparisonDetails.text = if (recent.isEmpty()) {
-            "Još nema uporedivih završenih noći. Praćenje je potrebno završiti da bi se pojavilo ovde."
-        } else {
-            val newest = NightReport.metrics(recent[0])!!.eventsPerHour
-            val delta = if (recent.size >= 2) {
-                val previous = NightReport.metrics(recent[1])!!.eventsPerHour
-                "Poslednja noć: " + NightReport.decimal(newest) +
-                    " događaja/h; razlika: " + NightReport.decimal(newest - previous) + " događaja/h."
-            } else "Jedna uporediva noć: " + NightReport.decimal(newest) + " događaja/h."
-            "$delta Grafikon: zaokruženi događaji po analiziranom satu, ista osetljivost, najmanje 30 min i 80% pokrivenosti."
+        val days = HistoryTrends.daily(nights, today, trendDays, zone, sensitivity)
+        val format = java.time.format.DateTimeFormatter.ofPattern("dd.MM. (EEE)", Locale.forLanguageTag("sr-Latn-RS"))
+        comparisonChart.render(days.reversed().map { day ->
+            val r = day.trend
+            AnalyticsRowsView.Row(day.date.format(format), r.eventsPerHour,
+                r.eventsPerHour?.let { NightReport.decimal(it) + " događaja/h  •  " +
+                    NightReport.decimal(r.hours) + " h analize" } ?: "Nema uporedivog merenja")
+        })
+        for ((id, period) in listOf(R.id.trend7 to 7, R.id.trend30 to 30)) {
+            findViewById<Button>(id).apply {
+                isSelected = trendDays == period
+                setBackgroundResource(if (isSelected) R.drawable.bg_primary else R.drawable.bg_secondary)
+                setTextColor(getColor(if (isSelected) R.color.button_text else R.color.text_primary))
+            }
         }
+        val from = today.minusDays((trendDays-1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+        val summary = HistoryTrends.summarize(nights, from, now, sensitivity)
+        val previousFrom = today.minusDays((2 * trendDays - 1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+        val previous = HistoryTrends.summarize(nights, previousFrom, from - 1, sensitivity)
+        val rate = summary.eventsPerHour
+        val prior = previous.eventsPerHour
+        val delta = if (rate != null && prior != null) NightReport.decimal(rate - prior) + " događaja/h u odnosu na prethodni period"
+            else "Nema dovoljnog poređenja sa prethodnim periodom."
+        comparisonDetails.text = "$trendDays dana · " +
+            (rate?.let { NightReport.decimal(it) + " događaja/h" } ?: "nema podataka") +
+            "\n${summary.sessions} sesija · ${NightReport.decimal(summary.hours)} h analize\n$delta\n" +
+            "Ista podešena osetljivost; ≥30 min i ≥80% pokrivenosti po sesiji. " +
+            "Adaptivna detekcija može menjati rezultate. Nije medicinsko merenje."
+    }
+
+    private fun showHourlyClips(clips: List<SnoreClip>) {
+        if (MonitorService.isActive || fullBackupBusy) {
+            toast("Zaustavi praćenje ili backup pre preslušavanja."); return
+        }
+        val format = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+        AlertDialog.Builder(this).setTitle("Snimci iz izabranog sata")
+            .setItems(clips.map { format.format(Date(it.recordedAt)) + " • " +
+                (it.durationMs / 1000) + " s • " + it.label.display }.toTypedArray()) { _, index ->
+                chooseClipAction(clips[index])
+            }.setNegativeButton("Zatvori", null).show()
     }
 
     private fun clearSleep() {
@@ -751,7 +761,8 @@ class MainActivity : Activity() {
 
     private fun showAdvancedAnalytics(item: JSONObject?, active: Boolean) {
         val result = item?.let { NightReport.metrics(it, if (active) System.currentTimeMillis() else it.optLong("end")) }
-        val reviews = NightAnalytics.reviews(clipStore.list().map { it.label })
+        val reviews = NightAnalytics.reviews(clipStore.list().filter { clip -> item != null &&
+            NightTimelineData.inSession(clip.recordedAt, item.optLong("start"), item.optLong("end")) }.map { it.label })
         findViewById<StatsDashboardView>(R.id.statsDashboard).render(
             item?.optInt("episodes"), result, AlertResponseRecord.read(item), reviews)
         findViewById<Button>(R.id.doctorPdfButton).isEnabled =

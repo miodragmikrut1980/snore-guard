@@ -7,6 +7,17 @@ object HistoryTrends {
     data class Trend(val sessions: Int, val events: Long, val hours: Double) {
         val eventsPerHour: Double? get() = if (hours > 0) events / hours else null
     }
+    data class Day(val date: java.time.LocalDate, val trend: Trend)
+    fun daily(nights: List<Night>, today: java.time.LocalDate, days: Int,
+              zone: java.time.ZoneId, sensitivity: String): List<Day> {
+        require(days in 1..30)
+        return (days - 1 downTo 0).map { offset ->
+            val date = today.minusDays(offset.toLong())
+            val from = date.atStartOfDay(zone).toInstant().toEpochMilli()
+            val through = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+            Day(date, summarize(nights, from, through, sensitivity))
+        }
+    }
     fun summarize(nights: List<Night>, from: Long, through: Long, sensitivity: String): Trend {
         val valid = nights.filter {
             it.start in from..through && it.sensitivity == sensitivity &&
