@@ -1,3 +1,11 @@
+## v0.10.5 — Night reliability and diagnostics
+
+- Independent worker watchdog for model startup, microphone, inference and storage stalls; one recorded incident per stalled phase until progress resumes.
+- Distinguish submitted Android notifications, blocked attempts, exceptions and first-step failures. Do not infer watch delivery.
+- Per-night reliability summary with battery state at startup, stop reason and coverage; shared session-store synchronization.
+- Readiness now checks Android DND/power save and includes Xiaomi/Huawei Health checklist. No automatic microphone restart or system-setting changes.
+- Acquire wake lock before model/profile startup and replace adaptive matching sort with a constant-space top-two scan.
+
 ## v0.10.4 — Alarm effectiveness and adaptive AI insights
 
 - Pooled observed response over 7/30 calendar days, prior period comparison, separate groups by alert mode and smart follow-up configuration.

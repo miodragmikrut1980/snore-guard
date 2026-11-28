@@ -61,9 +61,16 @@ object AlertNotifier {
         ensureChannels(context)
         val nm = context.getSystemService(NotificationManager::class.java)
         val channel = if (Settings(context).phoneVibration) VIBRATE_CHANNEL else SILENT_CHANNEL
-        return nm.areNotificationsEnabled() &&
-            (nm.getNotificationChannel(channel)?.importance ?: NotificationManager.IMPORTANCE_NONE) !=
-                NotificationManager.IMPORTANCE_NONE
+        val selected = nm.getNotificationChannel(channel) ?: return false
+        if (!nm.areNotificationsEnabled() || selected.importance == NotificationManager.IMPORTANCE_NONE) return false
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        if (Build.VERSION.SDK_INT >= 28) {
+            val group = selected.group
+            if (group != null && nm.getNotificationChannelGroup(group)?.isBlocked == true) return false
+        }
+        return true
     }
 
     /** Each burst step is a NEW notification: never overwrite the previous step. */

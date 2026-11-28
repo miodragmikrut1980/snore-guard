@@ -42,6 +42,18 @@ class MonitorService : Service() {
     private var saveClips = false
     private var smartFollowups = false
     private var adaptiveEnabled = false
+    @Volatile private var serviceDestroyed = false
+    private var watchdog = NightWatchdog { SystemClock.elapsedRealtime() }
+    private val watchTask = object : Runnable {
+        override fun run() {
+            if (!recording) return
+            watchdog.check()?.let { incident ->
+                store.recordWatchdog(incident)
+                Log.w("SnoreGuard", "Worker stall: ${incident.phase} ${incident.elapsedMs} ms")
+            }
+            if (recording) mainHandler.postDelayed(this, 5_000L)
+        }
+    }
     private var response = AlertResponseTracker { SystemClock.elapsedRealtime() }
 
     private fun allowedNow(): Boolean =
@@ -57,15 +69,18 @@ class MonitorService : Service() {
         },
         canDeliverStep = { step -> step == 1 || !smartFollowups || sessionTesting || !response.suppressFollowup() },
         emit = { step ->
+            var blocked = false
             try {
-                check(AlertNotifier.canPostWatchAlert(this)) { "Android obaveštenja nisu dozvoljena." }
+                blocked = !AlertNotifier.canPostWatchAlert(this)
+                check(!blocked) { "Android obaveštenja nisu dozvoljena." }
                 AlertNotifier.sendWatchAlert(this, test = sessionTesting, step = step, totalSteps = mode.steps)
-                store.incrementNotifications()
-                if (step == 1 && !sessionTesting) response.firstPosted()
             } catch (e: Exception) {
+                store.recordNotificationFailure(blocked, step)
                 store.fail("Upozorenje nije poslato: ${e.message}")
                 throw e // AlarmBurst will cancel the rest of this series.
             }
+            store.incrementNotifications()
+            if (step == 1 && !sessionTesting) response.firstPosted()
         },
         totalAlerts = mode.steps,
         intervalMillis = mode.intervalMillis
@@ -132,6 +147,7 @@ class MonitorService : Service() {
         adaptiveEnabled = preferences.adaptiveDetection
         response = AlertResponseTracker { SystemClock.elapsedRealtime() }
         stoppedByUser = false
+        serviceDestroyed = false
         alertBurst = newBurst(activeMode)
         store.recoverInterrupted()
         store.begin(activeSensitivity, activeMode,
@@ -140,6 +156,9 @@ class MonitorService : Service() {
         recording = true
         isActive = true
         isTestSession = sessionTesting
+        watchdog = NightWatchdog { SystemClock.elapsedRealtime() }
+        mainHandler.removeCallbacks(watchTask)
+        mainHandler.postDelayed(watchTask, 5_000L)
         worker = Thread({ recordLoop() }, "SnoreGuardAudio").apply { start() }
     }
 
@@ -153,6 +172,11 @@ class MonitorService : Service() {
         val analysisGaps = AnalysisHeartbeat()
         var finishReason = if (sessionTesting) "Test je završen" else "Izabrani interval je završen"
         try {
+            // Keep the worker awake even while replaying reviewed clips during startup.
+            val manager = getSystemService(PowerManager::class.java)
+            wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SnoreGuard:NightAudio").apply {
+                acquire(11L * 60 * 60 * 1000)
+            }
             val detector = YamnetSnoreDetector(this)
             classifier = detector
             val profile = if (adaptiveEnabled) {
@@ -177,10 +201,7 @@ class MonitorService : Service() {
             check(audio.state == AudioRecord.STATE_INITIALIZED) { "Mikrofon nije inicijalizovan" }
             recorder = audio
 
-            val manager = getSystemService(PowerManager::class.java)
-            wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SnoreGuard:NightAudio").apply {
-                acquire(11L * 60 * 60 * 1000) // Timeout safety cap; recommend charging phone.
-            }
+            watchdog.progress(NightWatchdog.Phase.MICROPHONE)
             audio.startRecording()
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon ne snima" }
             store.update(engine, lastScore, modelActive = true,
@@ -211,6 +232,7 @@ class MonitorService : Service() {
                     count = rolling.hopSamples
                     sampleTimeMs += WINDOW_HOP_MS
                 }
+                watchdog.progress(NightWatchdog.Phase.MICROPHONE)
                 var filled = 0
                 while (filled < count && recording) {
                     val received = audio.read(
@@ -221,13 +243,16 @@ class MonitorService : Service() {
                         break
                     }
                     filled += received
+                    watchdog.progress(NightWatchdog.Phase.MICROPHONE)
                 }
                 if (!recording || filled < count) break
                 firstFrame = false
                 // Only NEW audio samples enter the recording buffer; overlapping
                 // 975 ms analysis frames must never duplicate the WAV waveform.
+                watchdog.progress(NightWatchdog.Phase.STORAGE)
                 clipCapture.accept(rolling.samples, offset, count)
 
+                watchdog.progress(NightWatchdog.Phase.AI)
                 val scores = detector.classifyScores(rolling.samples)
                 lastScore = scores[YamnetSnoreDetector.SNORE_INDEX]
                 val completedAt = SystemClock.elapsedRealtime()
@@ -240,6 +265,7 @@ class MonitorService : Service() {
                     kotlin.math.abs(completedAt - (audioStartElapsed + sampleTimeMs)) <= AlertResponseTracker.MAX_GAP_MS)
                 if (snore) lastPositiveRealtime = SystemClock.elapsedRealtime()
 
+                watchdog.progress(NightWatchdog.Phase.STORAGE)
                 // Detector uses AUDIO sample time, preventing slow inference
                 // from turning one long positive breath into two separate ones.
                 val beforeEvents = engine.episodes
@@ -270,10 +296,11 @@ class MonitorService : Service() {
         } catch (e: Exception) {
             finishReason = "Prekinuto zbog greške"
             Log.e("SnoreGuard", "Monitoring failed", e)
+            store.recordWorkerFailure()
             store.fail("Praćenje prekinuto: ${e.message ?: e.javaClass.simpleName}")
         } finally {
             recording = false
-            mainHandler.post { alertBurst.cancel() }
+            mainHandler.post { mainHandler.removeCallbacks(watchTask); alertBurst.cancel() }
             try { clipCapture?.close() } catch (e: Exception) {
                 store.fail("Snimanje isečka je prekinuto: " + (e.message ?: "greška"))
             }
@@ -288,7 +315,11 @@ class MonitorService : Service() {
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
                 adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
             store.saveFinalResponse(response.finish())
-            store.finish(if (stoppedByUser) "Ručno zaustavljeno" else finishReason)
+            store.finish(when {
+                stoppedByUser -> "Ručno zaustavljeno"
+                serviceDestroyed -> "Servis je neočekivano zaustavljen"
+                else -> finishReason
+            })
             isActive = false
             isTestSession = false
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -305,6 +336,8 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
+        if (recording && !stoppedByUser) serviceDestroyed = true
+        mainHandler.removeCallbacks(watchTask)
         recording = false
         mainHandler.post { alertBurst.cancel() }
         try { recorder?.stop() } catch (_: Exception) { }

@@ -11,7 +11,7 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
     val sampleCount: Int get() = examples.size
 
     fun threshold(scores: FloatArray, baseline: Float): Float {
-        if (scores.isEmpty() || scores.any { !it.isFinite() }) return baseline
+        if (examples.size < 2 || scores.isEmpty() || scores.any { !it.isFinite() }) return baseline
         val positive = secondMatch(scores, true)
         val negative = secondMatch(scores, false)
         return when {
@@ -23,10 +23,17 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
         }
     }
 
-    private fun secondMatch(scores: FloatArray, isSnore: Boolean): Double =
-        examples.asSequence().filter { it.isSnore == isSnore }
-            .map { similarity(scores, it.scores) }.sortedDescending()
-            .drop(1).firstOrNull() ?: 0.0
+    private fun secondMatch(scores: FloatArray, isSnore: Boolean): Double {
+        var first = 0.0
+        var second = 0.0
+        for (example in examples) {
+            if (example.isSnore != isSnore) continue
+            val score = similarity(scores, example.scores)
+            if (score >= first) { second = first; first = score }
+            else if (score > second) second = score
+        }
+        return second
+    }
 
     private fun similarity(a: FloatArray, b: FloatArray): Double {
         if (a.size != b.size) return 0.0

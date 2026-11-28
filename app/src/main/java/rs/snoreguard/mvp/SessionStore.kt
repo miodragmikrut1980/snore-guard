@@ -11,12 +11,12 @@ import java.util.Locale
 /** Private app storage. No raw microphone data, recordings, or network uploads. */
 class SessionStore(context: Context) {
     companion object {
+        private val lock = Any()
         const val MAX_HISTORY = 365
         const val MAX_BACKUP_BYTES = 2_000_000
     }
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("snoreguard_sessions", Context.MODE_PRIVATE)
-    private val lock = Any()
 
     fun begin(
         sensitivity: Sensitivity = Sensitivity.HIGH,
@@ -51,6 +51,13 @@ class SessionStore(context: Context) {
             .put("episodes", 0)
             .put("alerts", 0)
             .put("notifications", 0)
+            .put("reliabilityV1", JSONObject()
+                .put("blocked", 0).put("sendErrors", 0).put("failedFirst", 0)
+                .put("startupStalls", 0).put("microphoneStalls", 0).put("aiStalls", 0)
+                .put("storageStalls", 0).put("workerErrors", 0).put("maxObservedStallMs", 0L)
+                .put("batteryExemptAtStart", appContext.getSystemService(android.os.PowerManager::class.java)
+                    .isIgnoringBatteryOptimizations(appContext.packageName))
+                .put("powerSaveAtStart", appContext.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode))
             .put("lastScore", 0.0)
             .put("modelActive", false)
             .put("alertResponse", AlertResponseRecord.encode(AlertResponseTracker.Snapshot()))
@@ -110,6 +117,35 @@ class SessionStore(context: Context) {
         prefs.edit().putString("active", active.toString()).apply()
     }
 
+    private fun updateReliability(change: (JSONObject) -> Unit) = synchronized(lock) {
+        val active = activeOrNull() ?: return@synchronized
+        val r = active.optJSONObject("reliabilityV1") ?: return@synchronized
+        change(r)
+        active.put("reliabilityV1", r)
+        prefs.edit().putString("active", active.toString()).apply()
+    }
+
+    fun recordNotificationFailure(blocked: Boolean, step: Int) = updateReliability { r ->
+        val key = if (blocked) "blocked" else "sendErrors"
+        r.put(key, r.optInt(key) + 1)
+        if (step == 1) r.put("failedFirst", r.optInt("failedFirst") + 1)
+    }
+
+    fun recordWorkerFailure() = updateReliability { r ->
+        r.put("workerErrors", r.optInt("workerErrors") + 1)
+    }
+
+    fun recordWatchdog(incident: NightWatchdog.Incident) = updateReliability { r ->
+        val key = when (incident.phase) {
+            NightWatchdog.Phase.STARTUP -> "startupStalls"
+            NightWatchdog.Phase.MICROPHONE -> "microphoneStalls"
+            NightWatchdog.Phase.AI -> "aiStalls"
+            NightWatchdog.Phase.STORAGE -> "storageStalls"
+        }
+        r.put(key, r.optInt(key) + 1)
+        r.put("maxObservedStallMs", maxOf(r.optLong("maxObservedStallMs"), incident.elapsedMs))
+    }
+
     private fun recordOffset(active: JSONObject, key: String, timestamp: Long, limit: Int) {
         val start = active.optLong("start")
         if (start <= 0 || timestamp < start) return
@@ -158,7 +194,7 @@ class SessionStore(context: Context) {
         // be presented as an ongoing microphone recording.
         if (activeOrNull() != null) {
             prefs.edit().putString("error", "Prethodno praćenje je prekinuo sistem ili je telefon restartovan.").apply()
-            finish("Sistem je prekinuo praćenje")
+            finish("Sistem je prekinuo praćenje; vreme prekida nije poznato")
         }
     }
 

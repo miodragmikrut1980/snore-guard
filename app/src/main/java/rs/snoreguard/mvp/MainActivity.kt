@@ -384,7 +384,39 @@ class MainActivity : Activity() {
             "\nDetektovani događaji: " + item.optInt("episodes") +
             "\n" + (result?.let { "Hrkanja po analiziranom satu: " + NightReport.decimal(it.eventsPerHour) } ?: "Stopa hrkanja nije dostupna") +
             "\nSerije alarma: " + item.optInt("alerts") + " • obaveštenja: " +
-            if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato"
+            (if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato") +
+            "\n\n" + reliabilitySummary(item)
+    }
+
+    private fun reliabilitySummary(item: JSONObject): String {
+        val r = item.optJSONObject("reliabilityV1")
+            ?: return "Pouzdanost: detaljni podaci dostupni od v0.10.5."
+        val posted = item.optInt("notifications")
+        val blocked = r.optInt("blocked")
+        val errors = r.optInt("sendErrors")
+        val startup = r.optInt("startupStalls")
+        val mic = r.optInt("microphoneStalls")
+        val ai = r.optInt("aiStalls")
+        val storage = r.optInt("storageStalls")
+        val workerErrors = r.optInt("workerErrors")
+        val stop = item.optString("stopReason")
+        val coverage = NightReport.metrics(item)?.coverage?.let {
+            NightReport.decimal(100 * it) + "%"
+        } ?: "—"
+        val state = if (workerErrors > 0 || startup+mic+ai+storage+blocked+errors > 0 ||
+            stop.contains("prekinuo", ignoreCase = true) || stop.contains("neočekivano", ignoreCase = true))
+            "Zabeleženi problemi" else "Nema zabeleženih problema (nije garancija isporuke)"
+        return "POUZDANOST · $state\n" +
+            "Obaveštenja predata Androidu: $posted · blokirana: $blocked · greške slanja: $errors\n" +
+            "Neuspešan prvi korak serije: ${r.optInt("failedFirst")}\n" +
+            "Zastoji: pokretanje $startup · mikrofon $mic · AI $ai · obrada/čuvanje $storage\n" +
+            "Greške radne niti: $workerErrors · najduži primećeni zastoj: ${r.optLong("maxObservedStallMs")/1000} s\n" +
+            "Pokrivenost analize: $coverage\n" +
+            "Izuzetak od Android optimizacije baterije na početku: " +
+            (if (r.optBoolean("batteryExemptAtStart")) "da" else "ne") + " · štednja baterije: " +
+            (if (r.optBoolean("powerSaveAtStart")) "uključena" else "isključena") + "\n" +
+            "Završetak: " + stop.ifBlank { "sesija u toku" } +
+            "\nVibracija GT 2 nije potvrđena."
     }
 
     private fun showArchive(rows: List<JSONObject>, item: JSONObject?) {
@@ -446,8 +478,8 @@ class MainActivity : Activity() {
                 return
             }
             val manager = getSystemService(android.app.NotificationManager::class.java)
-            if (!isTest && !manager.areNotificationsEnabled()) {
-                toast("Obaveštenja moraju biti uključena za GT 2 alarm.")
+            if (!isTest && !AlertNotifier.canPostWatchAlert(this)) {
+                toast("Obaveštenja i kanal alarma moraju biti uključeni za GT 2.")
                 return
             }
             try {
@@ -587,7 +619,8 @@ class MainActivity : Activity() {
                 "najduži razmak: ${item.optLong("maxInferenceGapMs") / 1000.0} s. " +
                 "To nije potvrda da je GT 2 vibrirao."
         } else "Dijagnostika zastoja nije dostupna za ovu stariju sesiju."
-        diagnostics.text = "Obrađeno prozora: $frames • prag: ${"%.2f".format(Locale.US, threshold)}\n$aiGaps\n$freshness"
+        diagnostics.text = "Obrađeno prozora: $frames • bazni prag: ${"%.2f".format(Locale.US, threshold)}\n$aiGaps\n$freshness\n\n" +
+            reliabilitySummary(item)
     }
 
     private fun showCharts(latest: JSONObject?) {
@@ -1324,6 +1357,15 @@ class MainActivity : Activity() {
         } else {
             "⚠ Štednja baterije može prekinuti praćenje — proveri podešavanja"
         }
+        lines += if (powerManager.isPowerSaveMode) "⚠ Štednja baterije je trenutno uključena." else "✓ Štednja baterije je isključena."
+        lines += when (nm.currentInterruptionFilter) {
+            NotificationManager.INTERRUPTION_FILTER_ALL -> "✓ Android režim Ne uznemiravaj nije aktivan."
+            NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> "ℹ Android režim Ne uznemiravaj nije poznat."
+            else -> "⚠ Android režim Ne uznemiravaj može ograničiti upozorenja."
+        }
+        if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
+            lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i Huawei Health. Proveri i automatsko pokretanje Huawei Health; nazivi zavise od verzije sistema."
+        }
         val hours = Settings.timeLabel(settings.windowStartMinutes) + "–" +
             Settings.timeLabel(settings.windowEndMinutes)
         lines += if (NightWindow.isNight(LocalTime.now(),
@@ -1335,7 +1377,8 @@ class MainActivity : Activity() {
         lines += if (settings.saveSnoreClips) {
             "ℹ Snimanje kratkih WAV isečaka je uključeno."
         } else "✓ Čuvanje zvuka je isključeno."
-        lines += "ℹ Na GT 2 ručno proveri Huawei Health, Bluetooth i režim Ne uznemiravaj."
+        lines += "ℹ Huawei Health: proveri vezu sa GT 2, dozvolu pristupa obaveštenjima i da je SnoreGuard na listi aplikacija za obaveštenja. Na satu proveri DND. Pokreni test i potvrdi vibraciju svake poruke."
+        lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja Huawei Health i HyperOS nije moguće pouzdano proveriti iz SnoreGuard-a."
         return lines.joinToString("\n")
     }
 
