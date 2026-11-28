@@ -30,7 +30,10 @@ class YamnetSnoreDetector(context: Context) : AutoCloseable {
     }
 
     /** Returns YAMNet's Snoring CLASS SCORE; not a medical confidence percentage. */
-    fun classify(frame: ShortArray): Float {
+    fun classify(frame: ShortArray): Float = classifyScores(frame)[SNORE_INDEX]
+
+    /** Copy the full class-score vector for local acoustic matching. */
+    fun classifyScores(frame: ShortArray): FloatArray {
         require(frame.size == SAMPLES)
         input.rewind()
         var sumSq = 0.0
@@ -39,10 +42,10 @@ class YamnetSnoreDetector(context: Context) : AutoCloseable {
             input.putFloat(sample)
             sumSq += sample.toDouble() * sample.toDouble()
         }
-        if (sqrt(sumSq / frame.size) < Settings.MIN_RMS) return 0f
+        if (sqrt(sumSq / frame.size) < Settings.MIN_RMS) return FloatArray(521)
         input.rewind()
         interpreter.run(input, output)
-        return output[0][SNORE_INDEX].coerceIn(0f, 1f)
+        return FloatArray(521) { i -> output[0][i].let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f } }
     }
 
     override fun close() { interpreter.close() }

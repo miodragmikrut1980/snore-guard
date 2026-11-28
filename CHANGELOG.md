@@ -1,3 +1,9 @@
+## v0.10.2 — Experimental local adaptive detection
+
+- Reviewed WAV clips now inform a bounded, similarity-based detection threshold on the next session. Two distinct matching examples are required; conflicting evidence uses the default threshold.
+- Existing ZIP backups preserve the audio and labels needed to rebuild the profile. Disable adaptation or reset labels without deleting audio/notes.
+- No model-weight retraining, cloud processing, or clinical validation. Only retained WAV clips are used; deleted clips no longer influence the next session.
+
 # Changelog
 
 ## v0.10.1 — Readable night dashboard

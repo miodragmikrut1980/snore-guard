@@ -149,7 +149,12 @@ class MonitorService : Service() {
         val analysisGaps = AnalysisHeartbeat()
         var finishReason = if (sessionTesting) "Test je završen" else "Izabrani interval je završen"
         try {
-            classifier = YamnetSnoreDetector(this)
+            val detector = YamnetSnoreDetector(this)
+            classifier = detector
+            val profile = if (Settings(this).adaptiveDetection) {
+                ReviewedClipProfile.load(clipStore, detector::classifyScores) { recording && allowedNow() }
+            } else AdaptiveSnoreProfile(emptyList())
+            if (!recording || !allowedNow()) return
             clipCapture = SnoreClipCapture(clipStore, saveClips) { message -> store.fail(message) }
             val minBytes = AudioRecord.getMinBufferSize(SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -217,10 +222,11 @@ class MonitorService : Service() {
                 // 975 ms analysis frames must never duplicate the WAV waveform.
                 clipCapture.accept(rolling.samples, offset, count)
 
-                lastScore = classifier.classify(rolling.samples)
+                val scores = detector.classifyScores(rolling.samples)
+                lastScore = scores[YamnetSnoreDetector.SNORE_INDEX]
                 val completedAt = SystemClock.elapsedRealtime()
                 analysisGaps.record(completedAt)
-                val snore = lastScore >= activeSensitivity.modelThreshold
+                val snore = lastScore >= profile.threshold(scores, activeSensitivity.modelThreshold)
                 if (!sessionTesting) response.frame(snore,
                     kotlin.math.abs(completedAt - (audioStartElapsed + sampleTimeMs)) <= AlertResponseTracker.MAX_GAP_MS)
                 if (snore) lastPositiveRealtime = SystemClock.elapsedRealtime()

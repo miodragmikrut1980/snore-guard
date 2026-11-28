@@ -40,7 +40,6 @@ data class StagedSnoreClip(val clip: SnoreClip, val file: File)
 data class ClipMergeResult(val imported: Int, val alreadyPresent: Int, val skippedDueToLimit: Int)
 
 class SnoreClipStore(context: Context) {
-    private val lock = Any()
     private val prefs = context.getSharedPreferences("snoreguard_audio_clips", Context.MODE_PRIVATE)
     private val dir = File(context.filesDir, "snore_clips")
     private val validFile = Regex("^snore_[0-9]{8}_[0-9]{6}_[a-f0-9]{32}\\.wav$")
@@ -124,7 +123,7 @@ class SnoreClipStore(context: Context) {
     }
 
     /**
-     * Locally review an existing WAV. No sound is uploaded or used to train YAMNet.
+     * Locally review an existing WAV. Labels calibrate the local detector; YAMNet weights are unchanged.
      * Unknown file names and path traversal attempts are rejected.
      */
     fun setReview(filename: String, label: ClipLabel, note: String): Boolean = synchronized(lock) {
@@ -144,6 +143,14 @@ class SnoreClipStore(context: Context) {
             }
         }
         found && prefs.edit().putString("clips", array.toString()).commit()
+    }
+
+    /** Reset feedback without deleting audio or notes. */
+    fun clearReviews(): Boolean = synchronized(lock) {
+        val array = try { JSONArray(prefs.getString("clips", "[]")) }
+            catch (_: Exception) { return@synchronized false }
+        for (i in 0 until array.length()) array.optJSONObject(i)?.put("label", ClipLabel.UNREVIEWED.name)
+        prefs.edit().putString("clips", array.toString()).commit()
     }
 
     /** Review metadata only; no WAV data is exported by this method. */
@@ -258,6 +265,7 @@ class SnoreClipStore(context: Context) {
     }
 
     companion object {
+        private val lock = Any()
         const val SAMPLE_RATE = 16_000
         const val MAX_STORED_CLIPS = 40
 

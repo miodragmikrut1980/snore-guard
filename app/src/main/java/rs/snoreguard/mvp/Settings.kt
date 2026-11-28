@@ -14,6 +14,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("smart_followups", false)
         set(value) { prefs.edit().putBoolean("smart_followups", value).apply() }
 
+    /** Uses only manually reviewed local WAV clips; can be disabled at any time. */
+    var adaptiveDetection: Boolean
+        get() = prefs.getBoolean("adaptive_detection", true)
+        set(value) { prefs.edit().putBoolean("adaptive_detection", value).apply() }
+
     var sensitivity: Sensitivity
         get() = Sensitivity.fromStored(prefs.getString("sensitivity", null))
         set(value) { prefs.edit().putString("sensitivity", value.name).apply() }

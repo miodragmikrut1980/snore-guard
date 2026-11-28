@@ -995,10 +995,39 @@ class MainActivity : Activity() {
             "Sačuvano: ${clips.size} WAV snimaka • ocenjeno: $reviewed. " +
                 "Dodirni snimak za slušanje, ocenu ili belešku."
         }
-        val signature = clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note }
+        val signature = settings.adaptiveDetection.toString() + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
         clipList.removeAllViews()
+        val positives = clips.count { it.label == ClipLabel.SNORE }
+        val negatives = clips.count { it.label == ClipLabel.FALSE_ALARM }
+        clipList.addView(TextView(this).apply {
+            text = "Adaptivno prepoznavanje (eksperimentalno)\nHrkanje: $positives • Lažni alarmi: $negatives\n" +
+                "Potrebna su najmanje 2 slična ocenjena snimka. Izmene važe od sledećeg pokretanja."
+            setTextColor(getColor(R.color.text_primary))
+        })
+        clipList.addView(Button(this).apply {
+            isAllCaps = false
+            text = if (settings.adaptiveDetection) "Isključi adaptivnu detekciju" else "Uključi adaptivnu detekciju"
+            setOnClickListener {
+                settings.adaptiveDetection = !settings.adaptiveDetection
+                lastClipSignature = ""
+                showSavedClips()
+            }
+        })
+        clipList.addView(Button(this).apply {
+            isAllCaps = false
+            text = "Resetuj naučene ocene"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("Reset ocena")
+                    .setMessage("Sve ocene postaju neocenjene. WAV snimci i beleške ostaju. Promena važi od sledećeg pokretanja.")
+                    .setNegativeButton("Otkaži", null)
+                    .setPositiveButton("Resetuj") { _, _ ->
+                        if (clipStore.clearReviews()) { lastClipSignature = ""; showSavedClips() }
+                        else toast("Reset nije uspeo.")
+                    }.show()
+            }
+        })
         val format = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.forLanguageTag("sr-RS"))
         for (clip in clips.take(40)) {
             val button = Button(this).apply {
@@ -1034,6 +1063,7 @@ class MainActivity : Activity() {
                 if (clipStore.setReview(clip.filename, labels[selected], clip.note)) {
                     lastClipSignature = ""
                     showSavedClips()
+                    toast("Ocena sačuvana. Detekcija se prilagođava od sledeće sesije.")
                 } else toast("Ocena nije sačuvana.")
             }.show()
     }
