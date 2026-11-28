@@ -23,7 +23,8 @@ class SessionStore(context: Context) {
         mode: AlertMode = AlertMode.STRONG,
         windowStart: Int = 22 * 60,
         windowEnd: Int = 8 * 60,
-        isTest: Boolean = false
+        isTest: Boolean = false,
+        plan: AlarmPlan = AlarmPlan(mode.steps)
     ) = synchronized(lock) {
         val active = JSONObject()
             .put("start", System.currentTimeMillis())
@@ -36,6 +37,8 @@ class SessionStore(context: Context) {
             .put("sensitivity", sensitivity.name)
             .put("threshold", sensitivity.modelThreshold.toDouble())
             .put("alertMode", mode.name)
+            .put("alarmPlanV1", encodeAlarmPlan(plan))
+            .put("plannedSeriesV1", JSONObject().put("1",0).put("2",0).put("3",0))
             .put("analysedFrames", 0)
             .put("maxInferenceGapMs", 0)
             .put("inferenceGaps5s", 0)
@@ -115,6 +118,31 @@ class SessionStore(context: Context) {
         active.put("hourlyNotifications", histogram)
         recordOffset(active, "notificationOffsetsV1", System.currentTimeMillis(), SleepTimeline.ALERT_LIMIT)
         prefs.edit().putString("active", active.toString()).apply()
+    }
+
+    fun recordPlannedSeries(steps: Int) = synchronized(lock) {
+        if (steps !in 1..3) return@synchronized
+        val active = activeOrNull() ?: return@synchronized
+        val counts = active.optJSONObject("plannedSeriesV1") ?: return@synchronized
+        val key = steps.toString()
+        counts.put(key, counts.optInt(key)+1)
+        prefs.edit().putString("active",active.toString()).apply()
+    }
+
+    private fun encodeAlarmPlan(plan: AlarmPlan): JSONObject = JSONObject()
+        .put("steps",plan.steps).put("intervalSeconds",plan.intervalSeconds)
+        .put("cooldownSeconds",plan.cooldownSeconds).put("progressive",plan.progressive)
+
+    private fun decodeAlarmPlan(raw: JSONObject): AlarmPlan {
+        fun integer(key: String): Int {
+            val n = (raw.opt(key) as? Number)?.toDouble()
+                ?: throw IllegalArgumentException("Neispravan plan alarma.")
+            require(n.isFinite() && n in 0.0..1000.0 && n % 1.0 == 0.0)
+            return n.toInt()
+        }
+        val progressive = raw.opt("progressive") as? Boolean
+            ?: throw IllegalArgumentException("Neispravan plan alarma.")
+        return AlarmPlan(integer("steps"),integer("intervalSeconds"),integer("cooldownSeconds"),progressive)
     }
 
     private fun updateReliability(change: (JSONObject) -> Unit) = synchronized(lock) {
@@ -216,6 +244,7 @@ class SessionStore(context: Context) {
             .put("settings", JSONObject()
                 .put("sensitivity", settings.sensitivity.name)
                 .put("alertMode", settings.alertMode.name)
+                .put("alarmPlanV1", encodeAlarmPlan(settings.alarmPlan))
                 .put("phoneVibration", settings.phoneVibration)
                 .put("smartFollowups", settings.smartFollowups)
                 .put("adaptiveDetection", settings.adaptiveDetection)
@@ -271,10 +300,24 @@ class SessionStore(context: Context) {
             }
             if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
             if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
+            if (obj.has("alarmPlanV1")) {
+                val plan = decodeAlarmPlan(obj.getJSONObject("alarmPlanV1"))
+                require(AlertMode.values().any { it.name == obj.optString("alertMode") && it.steps == plan.steps })
+            }
+            if (obj.has("plannedSeriesV1")) {
+                val counts = obj.getJSONObject("plannedSeriesV1")
+                require((1..3).all { counts.optInt(it.toString(),-1) in 0..100_000 })
+            }
             validateOffsets(obj)
             received.add(JSONObject(obj.toString()).also { AlertResponseRecord.finishInterrupted(it) })
         }
         val preferences = root.optJSONObject("settings")
+        val importedPlan = preferences?.let {
+            if (it.has("alarmPlanV1")) decodeAlarmPlan(it.getJSONObject("alarmPlanV1")) else null
+        }
+        if (importedPlan != null && preferences != null && preferences.has("alertMode")) {
+            require(AlertMode.values().any { it.name == preferences.optString("alertMode") && it.steps == importedPlan.steps })
+        }
         val sensitivityName = preferences?.optString("sensitivity")
         val modeName = preferences?.optString("alertMode")
         val startMinutes = preferences?.optInt("windowStart", 22 * 60) ?: 22 * 60
@@ -328,10 +371,24 @@ class SessionStore(context: Context) {
             }
             if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
             if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
+            if (obj.has("alarmPlanV1")) {
+                val plan = decodeAlarmPlan(obj.getJSONObject("alarmPlanV1"))
+                require(AlertMode.values().any { it.name == obj.optString("alertMode") && it.steps == plan.steps })
+            }
+            if (obj.has("plannedSeriesV1")) {
+                val counts = obj.getJSONObject("plannedSeriesV1")
+                require((1..3).all { counts.optInt(it.toString(),-1) in 0..100_000 })
+            }
             validateOffsets(obj)
             received.add(JSONObject(obj.toString()).also { AlertResponseRecord.finishInterrupted(it) })
         }
         val preferences = root.optJSONObject("settings")
+        val importedPlan = preferences?.let {
+            if (it.has("alarmPlanV1")) decodeAlarmPlan(it.getJSONObject("alarmPlanV1")) else null
+        }
+        if (importedPlan != null && preferences != null && preferences.has("alertMode")) {
+            require(AlertMode.values().any { it.name == preferences.optString("alertMode") && it.steps == importedPlan.steps })
+        }
         val sensitivityName = preferences?.optString("sensitivity")
         val modeName = preferences?.optString("alertMode")
         val startMinutes = preferences?.optInt("windowStart", 22 * 60) ?: 22 * 60
@@ -377,6 +434,7 @@ class SessionStore(context: Context) {
             val settings = Settings(appContext)
             if (sensitivityName != null) settings.sensitivity = Sensitivity.fromStored(sensitivityName)
             if (modeName != null) settings.alertMode = AlertMode.fromStored(modeName)
+            if (importedPlan != null) settings.alarmPlan = importedPlan
             if (preferences.has("windowStart")) settings.windowStartMinutes = startMinutes
             if (preferences.has("windowEnd")) settings.windowEndMinutes = endMinutes
             if (preferences.has("smartFollowups")) settings.smartFollowups = preferences.optBoolean("smartFollowups", false)

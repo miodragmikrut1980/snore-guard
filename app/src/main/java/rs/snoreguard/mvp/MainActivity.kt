@@ -259,6 +259,7 @@ class MainActivity : Activity() {
         readinessStatus = findViewById(R.id.readinessStatus)
         diagnostics = findViewById(R.id.diagnosticsText)
         setupProfileControls()
+        findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
         findViewById<Button>(R.id.readinessButton).setOnClickListener {
             readinessStatus.text = evaluateReadiness()
         }
@@ -385,7 +386,19 @@ class MainActivity : Activity() {
             "\n" + (result?.let { "Hrkanja po analiziranom satu: " + NightReport.decimal(it.eventsPerHour) } ?: "Stopa hrkanja nije dostupna") +
             "\nSerije alarma: " + item.optInt("alerts") + " • obaveštenja: " +
             (if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato") +
-            "\n\n" + reliabilitySummary(item)
+            "\n" + alarmPlanLabel(item) + "\n\n" + reliabilitySummary(item)
+    }
+
+    private fun alarmPlanLabel(item: JSONObject): String {
+        val raw = item.optJSONObject("alarmPlanV1")
+        if (raw == null) {
+            val mode = AlertMode.values().firstOrNull { it.name == item.optString("alertMode") }
+            return mode?.let { AlarmPlan(it.steps).description() + " (raniji režim)" } ?: "Nepoznat plan alarma"
+        }
+        return runCatching {
+            AlarmPlan(raw.optInt("steps"),raw.optInt("intervalSeconds"),
+                raw.optInt("cooldownSeconds"),raw.optBoolean("progressive")).description()
+        }.getOrDefault("Nepoznat plan alarma")
     }
 
     private fun reliabilitySummary(item: JSONObject): String {
@@ -446,7 +459,8 @@ class MainActivity : Activity() {
 
     private fun executeAction(action: String) {
         if (action == "test" || action == "test_burst") {
-            if (!notificationsEnabled()) {
+            if (MonitorService.isActive) { toast("Zaustavi praćenje pre testa alarma."); return }
+            if (!AlertNotifier.canPostWatchAlert(this)) {
                 toast("Uključi SnoreGuard obaveštenja u Android podešavanjima.")
                 return
             }
@@ -460,7 +474,7 @@ class MainActivity : Activity() {
             } else if (!manualBurst.isRunning) {
                 testBurst.isEnabled = false
                 configureTestBurst()
-                testBurstStatus.text = "Počinje test: ${settings.alertMode.steps} obaveštenja"
+                testBurstStatus.text = "Počinje test: ${settings.alarmPlan.steps} obaveštenja"
                 if (!manualBurst.start()) {
                     testBurst.isEnabled = true
                     testBurstStatus.text = "Test nije pokrenut: proveri dozvole i obaveštenja."
@@ -469,6 +483,7 @@ class MainActivity : Activity() {
             return
         }
         if (action == "start" || action == "snore_test") {
+            if (manualBurst.isRunning) { toast("Prvo završi test alarma."); return }
             val isTest = action == "snore_test"
             if (!isTest && !NightWindow.isNight(
                     LocalTime.now(), settings.windowStart(), settings.windowEnd())) {
@@ -653,7 +668,7 @@ class MainActivity : Activity() {
         val history = records()
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
-        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}" } +
+        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}" } +
             "|$sensitivity|$today|$trendDays"
         if (signature == lastHistorySignature) return
         lastHistorySignature = signature
@@ -699,7 +714,7 @@ class MainActivity : Activity() {
         val sessions = history.filter { !it.optBoolean("isTest") }.mapNotNull { row ->
             val response = AlertResponseRecord.read(row) ?: return@mapNotNull null
             AlarmInsights.Session(row.optLong("start"), row.optString("sensitivity"),
-                row.optString("alertMode", "Nepoznat"), row.opt("smartFollowups") as? Boolean, response)
+                alarmPlanLabel(row), row.opt("smartFollowups") as? Boolean, response)
         }
         val selected = AlarmInsights.select(sessions, from, now, sensitivity)
         val s = AlarmInsights.summarize(selected)
@@ -724,7 +739,7 @@ class MainActivity : Activity() {
         val groups = selected.groupBy { it.mode to it.smart }.entries.sortedBy { it.key.first + it.key.second }
         findViewById<AnalyticsRowsView>(R.id.alarmModeComparison).render(groups.map { (key, rows) ->
             val r = AlarmInsights.summarize(rows)
-            val mode = AlertMode.values().firstOrNull { it.name == key.first }?.name ?: "Nepoznat režim"
+            val mode = key.first
             val smart = when(key.second) { true -> "pametni nastavak uključen"; false -> "pametni nastavak isključen"; null -> "pametni nastavak nepoznat" }
             AnalyticsRowsView.Row("$mode · $smart", r.settledPercent,
                 "Smirivanje: ${pct(r.settledPercent)} (${r.settled}/${r.assessed})",
@@ -1278,23 +1293,94 @@ class MainActivity : Activity() {
 
     private fun configureTestBurst() {
         if (::manualBurst.isInitialized) manualBurst.cancel()
-        val mode = settings.alertMode
+        val plan = settings.alarmPlan
         manualBurst = AlarmBurst(
-            scheduler = BurstScheduler { delay, action -> handler.postDelayed({ action() }, delay) },
-            canContinue = { !isFinishing && !isDestroyed && notificationsEnabled() },
-            emit = { step ->
-                AlertNotifier.sendWatchAlert(this, test = true, step = step, totalSteps = mode.steps)
-                testBurstStatus.text = if (step < mode.steps) {
-                    "Test: poslato $step/${mode.steps} • sledeće za ${mode.intervalMillis / 1_000} s"
-                } else "Test završen: ${mode.steps} obaveštenja"
-                if (step == mode.steps) testBurst.isEnabled = true
+            scheduler = BurstScheduler { delay, action ->
+                handler.postDelayed({
+                    action()
+                    if (!manualBurst.isRunning) testBurst.isEnabled = true
+                }, delay)
             },
-            totalAlerts = mode.steps,
-            intervalMillis = mode.intervalMillis
+            canContinue = {
+                val allowed = !isFinishing && !isDestroyed && !MonitorService.isActive &&
+                    AlertNotifier.canPostWatchAlert(this)
+                if (!allowed) {
+                    testBurstStatus.text = "Test prekinut: proveri dozvole i status praćenja."
+                    testBurst.isEnabled = true
+                }
+                allowed
+            },
+            emit = { step ->
+                try {
+                    AlertNotifier.sendWatchAlert(this, test = true, step = step, totalSteps = plan.steps)
+                    testBurstStatus.text = if (step < plan.steps) {
+                        "Test: poslato $step/${plan.steps} • sledeće za ${plan.intervalSeconds} s"
+                    } else "Test završen: ${plan.steps} obaveštenja predato Androidu. Proveri vibracije na satu."
+                    if (step == plan.steps) testBurst.isEnabled = true
+                } catch (e: Exception) {
+                    testBurst.isEnabled = true
+                    testBurstStatus.text = "Test prekinut: obaveštenje nije poslato."
+                    throw e
+                }
+            },
+            totalAlerts = plan.steps,
+            intervalMillis = plan.intervalMillis
         )
-        val durationSeconds = (mode.steps - 1) * (mode.intervalMillis / 1_000)
-        testBurst.text = "Test alarma ×${mode.steps} (${durationSeconds} sekundi)"
-        testBurstStatus.text = "Test radi i tokom dana. GT 2 vibraciju proveri na satu."
+        val durationSeconds = (plan.steps - 1) * plan.intervalSeconds
+        testBurst.text = "Test alarma ×${plan.steps} (${durationSeconds} sekundi)"
+        testBurst.isEnabled = true
+        testBurstStatus.text = "Test šalje maksimalni izabrani broj. GT 2 vibraciju proveri na satu."
+        findViewById<TextView>(R.id.customAlarmSummary).text = plan.description() +
+            "\nIzmene važe od sledeće sesije. Test proverava maksimum; ne menja jačinu motora sata."
+    }
+
+    private fun editAlarmPlan() {
+        if (MonitorService.isActive || manualBurst.isRunning || fullBackupBusy) {
+            toast("Zaustavi praćenje, test ili backup pre izmene alarma."); return
+        }
+        val current = settings.alarmPlan
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad,pad,pad,0)
+        }
+        fun picker(title: String, items: List<String>, selected: Int): Spinner {
+            panel.addView(TextView(this).apply { text=title; setTextColor(getColor(R.color.text_primary)) })
+            return Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,items)
+                setSelection(selected)
+                panel.addView(this,LinearLayout.LayoutParams(-1,-2))
+            }
+        }
+        val steps = picker("Maksimalan broj upozorenja",listOf("1","2","3"),current.steps-1)
+        val interval = picker("Razmak između upozorenja", AlarmPlan.INTERVALS.map { "$it s" },
+            AlarmPlan.INTERVALS.indexOf(current.intervalSeconds))
+        val cooldown = picker("Između početaka serija", AlarmPlan.COOLDOWNS.map { "$it s" },
+            AlarmPlan.COOLDOWNS.indexOf(current.cooldownSeconds))
+        val escalation = Switch(this).apply {
+            text = "Postepeni alarm (eksperimentalno)"
+            isChecked = current.progressive
+            setTextColor(getColor(R.color.text_primary))
+        }
+        panel.addView(escalation)
+        panel.addView(TextView(this).apply {
+            text = "Počinje jednim upozorenjem; ako se detekcija nastavlja, naredne serije rastu do izabranog maksimuma. Posle 30 s bez detekcije vraća se na jedno. Kraći razmak ne garantuje svaku vibraciju GT 2."
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        fun save(plan: AlarmPlan) {
+            settings.alarmPlan = plan
+            setupProfileControls()
+            configureTestBurst()
+            toast("Plan alarma sačuvan.")
+        }
+        AlertDialog.Builder(this).setTitle("Personalizuj alarm").setView(panel)
+            .setNegativeButton("Otkaži",null)
+            .setNeutralButton("Podrazumevano") { _,_ -> save(AlarmPlan(3)) }
+            .setPositiveButton("Sačuvaj") { _,_ ->
+                save(AlarmPlan(steps.selectedItemPosition+1,
+                    AlarmPlan.INTERVALS[interval.selectedItemPosition],
+                    AlarmPlan.COOLDOWNS[cooldown.selectedItemPosition],escalation.isChecked))
+            }.show()
     }
 
     private fun setupProfileControls() {
@@ -1314,11 +1400,13 @@ class MainActivity : Activity() {
             }
         }
         val modes = AlertMode.values()
+        alertModeSpinner.onItemSelectedListener = null
         alertModeSpinner.adapter = ArrayAdapter(this,
             android.R.layout.simple_spinner_item, modes.map { it.title }).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         alertModeSpinner.setSelection(settings.alertMode.ordinal)
+        configureTestBurst()
         alertModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?,

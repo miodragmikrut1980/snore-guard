@@ -1,3 +1,10 @@
+## v0.10.6 — Smart alarm personalization
+
+- Configurable maximum 1–3 notifications, 8/12/16/20-second spacing and 60/90/120/180-second cooldown between series starts. Existing default remains 3/16/60.
+- Optional progressive alarm starts with one notification, increasing across ongoing detected snoring series within the selected maximum; resets after 30 seconds without detection.
+- Manual test uses configured maximum and spacing, prevents overlap with night monitoring, and reports blocked/failed attempts. Watch vibration is not verified.
+- Alarm configuration and planned series counts persisted per session; configuration included in backup/restore and comparison grouped by the actual configuration.
+
 ## v0.10.5 — Night reliability and diagnostics
 
 - Independent worker watchdog for model startup, microphone, inference and storage stalls; one recorded incident per stalled phase until progress resumes.

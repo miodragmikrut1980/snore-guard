@@ -33,6 +33,7 @@ class MonitorService : Service() {
     private lateinit var alertBurst: AlarmBurst
     private var activeSensitivity = Sensitivity.HIGH
     private var activeMode = AlertMode.STRONG
+    private var activePlan = AlarmPlan(3)
     @Volatile private var stoppedByUser = false
     private lateinit var clipStore: SnoreClipStore
     private var sessionTesting = false
@@ -60,7 +61,7 @@ class MonitorService : Service() {
         if (sessionTesting) SystemClock.elapsedRealtime() - testStartedElapsed < TEST_DURATION_MS
         else NightWindow.isNight(LocalTime.now(), activeWindowStart, activeWindowEnd)
 
-    private fun newBurst(mode: AlertMode) = AlarmBurst(
+    private fun newBurst(plan: AlarmPlan, steps: Int = plan.steps) = AlarmBurst(
         scheduler = BurstScheduler { delay, action -> mainHandler.postDelayed({ action() }, delay) },
         canContinue = {
             recording && allowedNow() &&
@@ -73,7 +74,7 @@ class MonitorService : Service() {
             try {
                 blocked = !AlertNotifier.canPostWatchAlert(this)
                 check(!blocked) { "Android obaveštenja nisu dozvoljena." }
-                AlertNotifier.sendWatchAlert(this, test = sessionTesting, step = step, totalSteps = mode.steps)
+                AlertNotifier.sendWatchAlert(this, test = sessionTesting, step = step, totalSteps = steps)
             } catch (e: Exception) {
                 store.recordNotificationFailure(blocked, step)
                 store.fail("Upozorenje nije poslato: ${e.message}")
@@ -82,15 +83,15 @@ class MonitorService : Service() {
             store.incrementNotifications()
             if (step == 1 && !sessionTesting) response.firstPosted()
         },
-        totalAlerts = mode.steps,
-        intervalMillis = mode.intervalMillis
+        totalAlerts = steps,
+        intervalMillis = plan.intervalMillis
     )
 
     override fun onCreate() {
         super.onCreate()
         store = SessionStore(this)
         clipStore = SnoreClipStore(this)
-        alertBurst = newBurst(AlertMode.STRONG)
+        alertBurst = newBurst(AlarmPlan(3))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -142,16 +143,17 @@ class MonitorService : Service() {
         }
         activeSensitivity = preferences.sensitivity
         activeMode = preferences.alertMode
+        activePlan = preferences.alarmPlan
         saveClips = preferences.saveSnoreClips && !test
         smartFollowups = preferences.smartFollowups && !test
         adaptiveEnabled = preferences.adaptiveDetection
         response = AlertResponseTracker { SystemClock.elapsedRealtime() }
         stoppedByUser = false
         serviceDestroyed = false
-        alertBurst = newBurst(activeMode)
+        alertBurst = newBurst(activePlan)
         store.recoverInterrupted()
         store.begin(activeSensitivity, activeMode,
-            preferences.windowStartMinutes, preferences.windowEndMinutes, isTest = sessionTesting)
+            preferences.windowStartMinutes, preferences.windowEndMinutes, isTest = sessionTesting, plan = activePlan)
         lastPositiveRealtime = -1L
         recording = true
         isActive = true
@@ -163,7 +165,8 @@ class MonitorService : Service() {
     }
 
     private fun recordLoop() {
-        val engine = SnoreEngine(cooldownMillis = 60_000L)
+        val engine = SnoreEngine(cooldownMillis = activePlan.cooldownMillis)
+        val progressive = ProgressiveAlarm(activePlan)
         var classifier: YamnetSnoreDetector? = null
         var clipCapture: SnoreClipCapture? = null
         var lastScore = 0f
@@ -268,11 +271,13 @@ class MonitorService : Service() {
                 watchdog.progress(NightWatchdog.Phase.STORAGE)
                 // Detector uses AUDIO sample time, preventing slow inference
                 // from turning one long positive breath into two separate ones.
+                val elapsed = audioStartElapsed + sampleTimeMs
+                progressive.observe(snore, elapsed)
                 val beforeEvents = engine.episodes
                 val alert = engine.process(
                     isSnore = snore,
                     mayAlert = allowedNow(),
-                    elapsedMillis = audioStartElapsed + sampleTimeMs
+                    elapsedMillis = elapsed
                 )
                 if (engine.episodes > beforeEvents) {
                     // Distinct-event timestamp, never the overlapping window count.
@@ -284,7 +289,14 @@ class MonitorService : Service() {
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
                 adaptiveSnapshot = adaptiveStats.snapshot(adaptiveEnabled, profileSamples))
-                    mainHandler.post { if (recording) alertBurst.start() }
+                    val steps = progressive.nextSeries(elapsed)
+                    mainHandler.post {
+                        if (recording && !alertBurst.isRunning) {
+                            alertBurst = newBurst(activePlan, steps)
+                            store.recordPlannedSeries(steps)
+                            alertBurst.start()
+                        }
+                    }
                 }
                 if (engine.analysedFrames % 20 == 0) {
                     store.update(engine, lastScore, modelActive = true,

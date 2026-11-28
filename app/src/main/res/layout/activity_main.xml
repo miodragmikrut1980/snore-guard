@@ -282,10 +282,13 @@
             <Spinner android:id="@+id/alertModeSpinner" android:layout_width="match_parent"
                 android:layout_height="48dp" android:layout_marginTop="4dp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Sledeće upozorenje stiže nakon 16 s. Uslovi noćnog alarma ostaju isti."
+                android:text="Izaberi broj upozorenja ili prilagodi razmak i pauzu."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="7dp" android:text="Pauza između serija     60 sekundi" android:textColor="@color/text_secondary" android:textSize="14sp" />
+            <Button android:id="@+id/customAlarmButton" android:layout_width="match_parent" android:layout_height="48dp"
+                android:layout_marginTop="8dp" android:text="Personalizuj alarm" android:textAllCaps="false"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            <TextView android:id="@+id/customAlarmSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="7dp" android:text="3 obaveštenja · 16 s · 60 s" android:textColor="@color/text_secondary" android:textSize="14sp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="7dp" android:text="Alarmi tokom podešenog intervala" android:textColor="@color/text_secondary" android:textSize="14sp" />
             <Switch android:id="@+id/smartFollowupsSwitch" android:layout_width="match_parent"
