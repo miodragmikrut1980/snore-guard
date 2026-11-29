@@ -696,7 +696,10 @@ class MainActivity : Activity() {
             ?: rows.firstOrNull()
         findViewById<TextView>(R.id.globalStatus).text = status.text
         if (active != null) {
-            confidence.text = if (active.optBoolean("modelActive")) {
+            val age=System.currentTimeMillis()-active.optLong("lastUpdate",System.currentTimeMillis())
+            confidence.text = if (age > 30_000L) {
+                "⚠ Nema novih rezultata više od 30 s — proveri dijagnostiku."
+            } else if (active.optBoolean("modelActive")) {
                 "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
         } else {
@@ -1042,10 +1045,11 @@ class MainActivity : Activity() {
      * files and history are being moved, and handles failure visibly.
      */
     private fun runFullBackupTask(statusMessage: String, work: () -> String) {
-        if (fullBackupBusy || MonitorService.isActive) {
-            toast("Zaustavi praćenje ili sačekaj završetak prethodne operacije.")
+        if (fullBackupBusy || audioAnalysisBusy || manualBurst.isRunning || MonitorService.isActive) {
+            toast("Zaustavi praćenje, test ili sačekaj završetak prethodne operacije.")
             return
         }
+        stopPlayback()
         fullBackupBusy = true
         fullBackupStatus.text = statusMessage
         refresh()
@@ -1152,17 +1156,7 @@ class MainActivity : Activity() {
                     }
                     val source = contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("Ne mogu da pročitam fajl.")
-                    val content = source.bufferedReader(Charsets.UTF_8).use { reader ->
-                        val limited = CharArray(1_000_001)
-                        var filled = 0
-                        while (filled < limited.size) {
-                            val count = reader.read(limited, filled, limited.size - filled)
-                            if (count < 0) break
-                            filled += count
-                        }
-                        require(filled <= 1_000_000) { "Prevelika datoteka za import." }
-                        String(limited, 0, filled)
-                    }
+                    val content = SessionIntegrity.readBackup(source)
                     AlertDialog.Builder(this)
                         .setTitle("Import statistike?")
                         .setMessage("JSON fajl će dodati nedostajuće završene noći u istoriju. " +
@@ -1172,6 +1166,7 @@ class MainActivity : Activity() {
                         .setNegativeButton("Otkaži", null)
                         .setPositiveButton("Importuj") { _, _ ->
                             try {
+                                check(!MonitorService.isActive && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning) { "Zaustavi praćenje i obradu pre importa." }
                                 val imported = store.importBackup(content)
                                 exportStatus.text = "✓ Import završen: $imported novih noći; " +
                                     "ukupno ${store.history().length()} sačuvanih."

@@ -174,9 +174,16 @@ class MonitorService : Service() {
         stoppedByUser = false
         serviceDestroyed = false
         alertBurst = newBurst(activePlan)
-        store.recoverInterrupted()
-        store.begin(activeSensitivity, activeMode,
-            preferences.windowStartMinutes, preferences.windowEndMinutes, isTest = sessionTesting, plan = activePlan)
+        try {
+            store.recoverInterrupted()
+            store.begin(activeSensitivity, activeMode,
+                preferences.windowStartMinutes, preferences.windowEndMinutes, isTest = sessionTesting, plan = activePlan)
+        } catch (e: Exception) {
+            runCatching { store.fail("Ne mogu da pripremim istoriju: " + (e.message ?: "greška")) }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
         lastPositiveRealtime = -1L
         recording = true
         isActive = true
@@ -338,13 +345,13 @@ class MonitorService : Service() {
         } catch (e: Exception) {
             finishReason = "Prekinuto zbog greške"
             Log.e("SnoreGuard", "Monitoring failed", e)
-            store.recordWorkerFailure()
-            store.fail("Praćenje prekinuto: ${e.message ?: e.javaClass.simpleName}")
+            runCatching { store.recordWorkerFailure() }
+            runCatching { store.fail("Praćenje prekinuto: ${e.message ?: e.javaClass.simpleName}") }
         } finally {
             recording = false
             mainHandler.post { mainHandler.removeCallbacks(watchTask); alertBurst.cancel() }
             try { clipCapture?.close() } catch (e: Exception) {
-                store.fail("Snimanje isečka je prekinuto: " + (e.message ?: "greška"))
+                runCatching { store.fail("Snimanje isečka je prekinuto: " + (e.message ?: "greška")) }
             }
             try { recorder?.stop() } catch (_: Exception) { }
             try { recorder?.release() } catch (_: Exception) { }

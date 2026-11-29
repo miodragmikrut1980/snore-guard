@@ -13,7 +13,7 @@ class SessionStore(context: Context) {
     companion object {
         private val lock = Any()
         const val MAX_HISTORY = 365
-        const val MAX_BACKUP_BYTES = 2_000_000
+        const val MAX_BACKUP_BYTES = SessionIntegrity.MAX_BACKUP_BYTES
     }
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("snoreguard_sessions", Context.MODE_PRIVATE)
@@ -201,20 +201,31 @@ class SessionStore(context: Context) {
         prefs.edit().putString("error", message.take(220)).apply()
     }
 
-    fun finish(reason: String = "Završeno") = synchronized(lock) {
+    fun finish(reason: String = "Završeno", recovered: Boolean = false) = synchronized(lock) {
         val active = activeOrNull() ?: return@synchronized
-        active.put("end", System.currentTimeMillis())
-            .put("stopReason", reason)
+        val start=active.optLong("start")
+        val marker = listOf("eventOffsetsV1" to SleepTimeline.SNORE_LIMIT,
+            "notificationOffsetsV1" to SleepTimeline.ALERT_LIMIT).mapNotNull { (key,limit) ->
+            SleepTimeline.parse(active.optString(key),limit)?.lastOrNull()?.let { start+it*1000L }
+        }.maxOrNull() ?: start
+        val seriesMarker=AlertResponseRecord.read(active)?.series?.lastOrNull()?.postedAt ?: start
+        val lastEvidence=maxOf(marker,seriesMarker)
+        val end=SessionIntegrity.recoveredEnd(start,
+            if(recovered) active.optLong("lastUpdate",start) else System.currentTimeMillis(),lastEvidence)
+        active.put("end",end).put("stopReason",reason)
+        if(recovered) active.put("endEstimated",true)
         if (active.optBoolean("isTest", false)) {
-            prefs.edit().remove("active").commit()
+            check(prefs.edit().remove("active").commit()) { "Ne mogu da završim test." }
             return@synchronized
         }
         AlertResponseRecord.finishInterrupted(active)
         val history = safeArray(prefs.getString("history", "[]"))
         val merged = JSONArray()
         merged.put(active)
-        for (i in 0 until minOf(MAX_HISTORY - 1, history.length())) merged.put(history.getJSONObject(i))
-        prefs.edit().remove("active").putString("history", merged.toString()).commit()
+        for (i in 0 until minOf(MAX_HISTORY - 1, history.length())) history.optJSONObject(i)?.let { merged.put(it) }
+        check(prefs.edit().remove("active").putString("history", merged.toString()).commit()) {
+            "Završni upis istorije nije uspeo."
+        }
     }
 
     fun recoverInterrupted() = synchronized(lock) {
@@ -222,7 +233,7 @@ class SessionStore(context: Context) {
         // be presented as an ongoing microphone recording.
         if (activeOrNull() != null) {
             prefs.edit().putString("error", "Prethodno praćenje je prekinuo sistem ili je telefon restartovan.").apply()
-            finish("Sistem je prekinuo praćenje; vreme prekida nije poznato")
+            finish("Sistem je prekinuo praćenje; kraj je poslednji poznati podatak",recovered=true)
         }
     }
 
@@ -249,9 +260,11 @@ class SessionStore(context: Context) {
                 .put("phoneVibration", settings.phoneVibration)
                 .put("smartFollowups", settings.smartFollowups)
                 .put("adaptiveDetection", settings.adaptiveDetection)
+                .put("appearance",settings.appearance)
                 .put("windowStart", settings.windowStartMinutes)
                 .put("windowEnd", settings.windowEndMinutes))
-            .toString(2)
+            .toString()
+            .also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BACKUP_BYTES) { "Rezervna kopija je prevelika." } }
     }
 
     /**
@@ -281,7 +294,7 @@ class SessionStore(context: Context) {
                 ?: throw IllegalArgumentException("Neispravna sesija na poziciji ${i + 1}.")
             val start = obj.optLong("start")
             val end = obj.optLong("end")
-            require(start > 0 && end >= start && end - start <= 48L * 60 * 60 * 1000) {
+            require(start > 0 && end >= start && end <= 253402300799999L && end - start <= SessionIntegrity.MAX_SESSION_MS) {
                 "Neispravno vreme sesije ${i + 1}."
             }
             require(obj.optInt("episodes") >= 0 && obj.optInt("alerts") >= 0) {
@@ -299,7 +312,10 @@ class SessionStore(context: Context) {
                 val alerts = obj.optJSONObject("hourlyNotifications") ?: error("Neispravna satna obaveštenja.")
                 require(NightHours.allLabels().all { alerts.optInt(it, 0) in 0..1_000_000 })
             }
-            if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
+            if (obj.has("alertResponse")) {
+                val response=AlertResponseRecord.read(obj) ?: error("Neispravna analiza alarma.")
+                require(response.series.orEmpty().all { it.postedAt in start..end }) { "Oznaka reakcije van sesije." }
+            }
             if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
             if (obj.has("alarmPlanV1")) {
                 val plan = decodeAlarmPlan(obj.getJSONObject("alarmPlanV1"))
@@ -319,6 +335,8 @@ class SessionStore(context: Context) {
         if (importedPlan != null && preferences != null && preferences.has("alertMode")) {
             require(AlertMode.values().any { it.name == preferences.optString("alertMode") && it.steps == importedPlan.steps })
         }
+        if (preferences?.has("appearance")==true)
+            require(preferences.optString("appearance") in listOf("dark","light","system")) { "Neispravna tema." }
         val sensitivityName = preferences?.optString("sensitivity")
         val modeName = preferences?.optString("alertMode")
         val startMinutes = preferences?.optInt("windowStart", 22 * 60) ?: 22 * 60
@@ -352,7 +370,7 @@ class SessionStore(context: Context) {
                 ?: throw IllegalArgumentException("Neispravna sesija na poziciji ${i + 1}.")
             val start = obj.optLong("start")
             val end = obj.optLong("end")
-            require(start > 0 && end >= start && end - start <= 48L * 60 * 60 * 1000) {
+            require(start > 0 && end >= start && end <= 253402300799999L && end - start <= SessionIntegrity.MAX_SESSION_MS) {
                 "Neispravno vreme sesije ${i + 1}."
             }
             require(obj.optInt("episodes") >= 0 && obj.optInt("alerts") >= 0) {
@@ -370,7 +388,10 @@ class SessionStore(context: Context) {
                 val alerts = obj.optJSONObject("hourlyNotifications") ?: error("Neispravna satna obaveštenja.")
                 require(NightHours.allLabels().all { alerts.optInt(it, 0) in 0..1_000_000 })
             }
-            if (obj.has("alertResponse")) require(AlertResponseRecord.read(obj) != null) { "Neispravna analiza alarma." }
+            if (obj.has("alertResponse")) {
+                val response=AlertResponseRecord.read(obj) ?: error("Neispravna analiza alarma.")
+                require(response.series.orEmpty().all { it.postedAt in start..end }) { "Oznaka reakcije van sesije." }
+            }
             if (obj.has("adaptiveStats")) require(AdaptiveDecisionStats.read(obj) != null) { "Neispravna adaptivna statistika." }
             if (obj.has("alarmPlanV1")) {
                 val plan = decodeAlarmPlan(obj.getJSONObject("alarmPlanV1"))
@@ -390,6 +411,8 @@ class SessionStore(context: Context) {
         if (importedPlan != null && preferences != null && preferences.has("alertMode")) {
             require(AlertMode.values().any { it.name == preferences.optString("alertMode") && it.steps == importedPlan.steps })
         }
+        if (preferences?.has("appearance")==true)
+            require(preferences.optString("appearance") in listOf("dark","light","system")) { "Neispravna tema." }
         val sensitivityName = preferences?.optString("sensitivity")
         val modeName = preferences?.optString("alertMode")
         val startMinutes = preferences?.optInt("windowStart", 22 * 60) ?: 22 * 60
@@ -433,6 +456,8 @@ class SessionStore(context: Context) {
         }
         if (preferences != null) {
             val settings = Settings(appContext)
+            settings.clearWatchConfirmation()
+            if (preferences.has("appearance")) settings.appearance=preferences.getString("appearance")
             if (sensitivityName != null) settings.sensitivity = Sensitivity.fromStored(sensitivityName)
             if (modeName != null) settings.alertMode = AlertMode.fromStored(modeName)
             if (importedPlan != null) settings.alarmPlan = importedPlan

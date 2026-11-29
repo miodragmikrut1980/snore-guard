@@ -208,10 +208,10 @@ class FullBackupArchive(context: Context) {
         private const val MANIFEST = "manifest.json"
         private const val STATISTICS = "statistics.json"
         private const val MAX_MANIFEST_BYTES = 64 * 1024
-        private const val MAX_STATS_BYTES = 2_000_000
+        private const val MAX_STATS_BYTES = SessionStore.MAX_BACKUP_BYTES
         private const val MIN_WAV_BYTES = 44L + 2L * SnoreClipStore.SAMPLE_RATE * 2
         private const val MAX_WAV_BYTES = 44L + 2L * SnoreClipStore.SAMPLE_RATE * 15
-        private const val MAX_TOTAL_BYTES = 25L * 1024 * 1024
+        private const val MAX_TOTAL_BYTES = 32L * 1024 * 1024
         private const val MAX_ENTRIES = 2 + SnoreClipStore.MAX_STORED_CLIPS
         private val filePattern = Regex("^snore_[0-9]{8}_[0-9]{6}_[a-f0-9]{32}\\.wav$")
 

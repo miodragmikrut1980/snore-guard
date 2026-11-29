@@ -198,7 +198,7 @@ class SnoreClipStore(context: Context) {
     fun importStaged(incoming: List<StagedSnoreClip>): ClipMergeResult = synchronized(lock) {
         require(incoming.size <= MAX_STORED_CLIPS) { "Previše WAV snimaka." }
         val existing = list()
-        val names = existing.map { it.filename }.toHashSet()
+        val byName = existing.associateBy { it.filename }
         val seen = HashSet<String>()
         var already = 0
         var skipped = 0
@@ -209,7 +209,10 @@ class SnoreClipStore(context: Context) {
                 incomingClip.file.isFile && incomingClip.file.length() == c.bytes) {
                 "Neispravan ili dupliran WAV snimak."
             }
-            if (c.filename in names) {
+            if (c.filename in byName) {
+                // Same identifier must not silently hide different audio.
+                require(FullBackupArchive.digestFile(File(dir,c.filename)) ==
+                    FullBackupArchive.digestFile(incomingClip.file)) { "Isto ime snimka, različit WAV sadržaj." }
                 already++
             } else if (existing.size + toCopy.size >= MAX_STORED_CLIPS) {
                 skipped++
@@ -226,8 +229,8 @@ class SnoreClipStore(context: Context) {
         try {
             for (candidate in toCopy) {
                 val dest = File(dir, candidate.clip.filename)
-                candidate.file.copyTo(dest, overwrite = false)
                 copiedFiles.add(dest)
+                candidate.file.copyTo(dest, overwrite = false)
                 check(dest.length() == candidate.clip.bytes) { "WAV fajl nije uspešno kopiran." }
             }
             val merged = (existing + toCopy.map { it.clip }).sortedByDescending { it.recordedAt }

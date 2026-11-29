@@ -1,3 +1,12 @@
+## v1.0.0-rc.1 — Release audit
+
+- Recover interrupted sessions using last known durable observation instead of next app launch; check final history persistence.
+- Compact JSON export and align bounded import limits (8 MiB statistics, 32 MiB ZIP expanded size); validate response timestamps inside session.
+- Detect conflicting same-name audio on restore and clean partial new copies after failed copy; preserve existing files.
+- Restore theme preference; reset manual watch confirmation on import. Recording opt-in is not silently enabled by backup.
+- Surface stale monitoring status on main screen, guard service startup/finalization errors and backup concurrency.
+- Document physical-device and signing release gates. Not yet stable 1.0.0.
+
 ## v0.14.0 — Production readiness
 
 - Guided phone/watch setup, automatic Android readiness summary and explicit manual watch-test confirmation (expires after seven days or plan change).
