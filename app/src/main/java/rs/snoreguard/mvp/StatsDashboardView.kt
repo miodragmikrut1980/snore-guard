@@ -115,13 +115,14 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             addText(reaction,"Nema pouzdano procenjenih serija.",15f,muted,top=8)
             metricRow(reaction,"Započete serije",response.started.toString())
         } else {
-            val hero=LinearLayout(context).apply { orientation=HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL }
+            val stacked = resources.configuration.fontScale >= 1.3f || resources.configuration.screenWidthDp < 360
+            val hero=LinearLayout(context).apply { orientation=if(stacked) VERTICAL else HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL }
             reaction.background=context.getDrawable(R.drawable.bg_hero)
             reaction.addView(hero,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT).apply { topMargin=dp(12) })
             val ring=ResponseRing(context,response.settledPercent ?: 0.0,percent(response.settledPercent),mint,main,outline)
             hero.addView(ring,LayoutParams(dp(112),dp(112)))
             val summary=LinearLayout(context).apply { orientation=VERTICAL }
-            hero.addView(summary,LayoutParams(0,LayoutParams.WRAP_CONTENT,1f).apply { leftMargin=dp(12) })
+            hero.addView(summary,if(stacked) LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT).apply { topMargin=dp(12) } else LayoutParams(0,LayoutParams.WRAP_CONTENT,1f).apply { marginStart=dp(12) })
             addText(summary,"${response.settled} od ${response.assessed}",22f,main,true)
             addText(summary,"Smirivanje u prvih 30 s",14f,muted,top=4)
             bar(reaction,response)
@@ -142,6 +143,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
                 metricRow(timing,"Najduže",duration(t.maxQuietMs/1000.0))
             }
             metricRow(timing,"Bez povratka tokom 10 min",t.noReturn10m.toString())
+            addText(timing,"Prosek obuhvata samo izmerene povratke; sesije bez povratka prikazane su odvojeno.",12f,muted,top=10)
             if(t.interrupted+t.pending>0) metricRow(timing,"Nepotpuno / u toku",(t.interrupted+t.pending).toString(),amber)
         }
         val technical=card("Detalji analize")
