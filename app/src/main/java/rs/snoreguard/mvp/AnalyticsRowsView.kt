@@ -70,10 +70,19 @@ class AnalyticsRowsView @JvmOverloads constructor(context: Context, attrs: Attri
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         if (value == null) return
         val fraction = (value / max).coerceIn(0.0, 1.0).toFloat()
-        val bar = LinearLayout(context).apply { orientation = HORIZONTAL; setBackgroundColor(track) }
-        panel.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(4) })
-        if (fraction > 0f) bar.addView(View(context).apply { setBackgroundColor(color) },
-            LayoutParams(0, LayoutParams.MATCH_PARENT, fraction))
-        if (fraction < 1f) bar.addView(View(context), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f - fraction))
+        val bar = object : View(context) {
+            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                val r=height/2f
+                paint.color=context.getColor(R.color.graph_track)
+                canvas.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),r,r,paint)
+                if(fraction>0f) {
+                    paint.color=color
+                    canvas.drawRoundRect(0f,0f,width*fraction,height.toFloat(),r,r,paint)
+                }
+            }
+        }
+        bar.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        panel.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, dp(8)).apply { topMargin = dp(6) })
     }
 }

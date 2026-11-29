@@ -63,16 +63,18 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
         return panel
     }
     private fun tileRow(a: Pair<String,String>, b: Pair<String,String>) {
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL; setBaselineAligned(false) }
+        val large=resources.configuration.fontScale>=1.3f
+        val row = LinearLayout(context).apply { orientation = if(large) VERTICAL else HORIZONTAL; setBaselineAligned(false) }
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         listOf(a,b).forEachIndexed { i, v ->
             val tile = LinearLayout(context).apply {
                 orientation = VERTICAL; background = surface()
                 setPadding(dp(12),dp(12),dp(12),dp(12))
             }
-            row.addView(tile,LayoutParams(0,LayoutParams.WRAP_CONTENT,1f).apply { if (i == 1) leftMargin = dp(8) })
-            addText(tile,v.first,24f,main,true)
-            addText(tile,v.second,12f,muted,top=4)
+            row.addView(tile,if(large) LayoutParams(-1,-2).apply { if(i==1) topMargin=dp(8) } else LayoutParams(0,-2,1f).apply { if(i==1) marginStart=dp(8) })
+            tile.minimumHeight=dp(98)
+            addText(tile,v.first,27f,mint,true)
+            addText(tile,v.second,13f,muted,top=5)
         }
     }
     private fun metricRow(parent: LinearLayout, name: String, value: String, color: Int = main) {
@@ -96,7 +98,12 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
         if (signature == lastSignature) return
         lastSignature=signature
         removeAllViews()
-        addText(this,"Pregled noći",19f,main,true)
+        if(events==null && result==null && response==null) {
+            val empty=card("Tvoj prvi izveštaj")
+            addText(empty,"Pokreni praćenje tokom noći. Ovde ćeš videti rezultate, reakcije na alarme i trendove.",15f,muted,top=8)
+            return
+        }
+        addText(this,"Pregled noći",21f,main,true)
         tileRow((events?.toString() ?: "—") to "Detektovani hrkaji",
             (result?.let { decimal(it.eventsPerHour) } ?: "—") to "Hrkanja po analiziranom satu")
         tileRow((result?.let { duration(it.analysedHours*3600) } ?: "—") to "Analizirani zvuk",
@@ -109,9 +116,10 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             metricRow(reaction,"Započete serije",response.started.toString())
         } else {
             val hero=LinearLayout(context).apply { orientation=HORIZONTAL; gravity=android.view.Gravity.CENTER_VERTICAL }
+            reaction.background=context.getDrawable(R.drawable.bg_hero)
             reaction.addView(hero,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT).apply { topMargin=dp(12) })
             val ring=ResponseRing(context,response.settledPercent ?: 0.0,percent(response.settledPercent),mint,main,outline)
-            hero.addView(ring,LayoutParams(dp(100),dp(100)))
+            hero.addView(ring,LayoutParams(dp(112),dp(112)))
             val summary=LinearLayout(context).apply { orientation=VERTICAL }
             hero.addView(summary,LayoutParams(0,LayoutParams.WRAP_CONTENT,1f).apply { leftMargin=dp(12) })
             addText(summary,"${response.settled} od ${response.assessed}",22f,main,true)

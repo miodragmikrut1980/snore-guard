@@ -1,3 +1,10 @@
+## v1.0.0-rc.2 — Premium UI/UX Final Edition
+
+- Native bottom navigation with icon indicators, ripple feedback and selection contrast; refined typography and night-monitor hero card.
+- Cleaner empty state, morning metric cards, more readable alarm-response and analytic bars, expanded sleep chart labels and midpoint time.
+- Buttons wrap with minimum touch targets; metric layouts respond to larger fonts. No detection, alarm timing or storage schema changes.
+- Capture actual light/dark screenshots of all four screens in emulator CI for visual review. Physical-device visual verification remains required.
+
 ## v1.0.0-rc.1 — Release audit
 
 - Recover interrupted sessions using last known durable observation instead of next app launch; check final history persistence.

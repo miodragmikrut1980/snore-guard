@@ -372,7 +372,13 @@ class MainActivity : Activity() {
                 val expanded = sectionStates[panel] == true
                 findViewById<android.view.View>(panel).visibility =
                     if (expanded) android.view.View.VISIBLE else android.view.View.GONE
-                findViewById<Button>(button).text = title + if (expanded) "  −" else "  +"
+                findViewById<Button>(button).apply {
+                    text = title + if (expanded) "   −" else "   +"
+                    contentDescription = title + if(expanded) ", prošireno" else ", skupljeno"
+                    gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                    setPadding((16*resources.displayMetrics.density).toInt(),paddingTop,
+                        (16*resources.displayMetrics.density).toInt(),paddingBottom)
+                }
             }
             findViewById<Button>(button).setOnClickListener {
                 sectionStates[panel] = sectionStates[panel] != true
@@ -415,7 +421,7 @@ class MainActivity : Activity() {
 
     private fun selectTab(index: Int) {
         val scroll = findViewById<android.widget.ScrollView>(R.id.pageScroll)
-        if (navigationReady) tabScroll[currentTab] = scroll.scrollY
+        if (navigationReady && index != currentTab) tabScroll[currentTab] = scroll.scrollY
         if (index != currentTab) { cancelAudioAnalysis(); stopPlayback() }
         if (index != 1) clearSleep()
         currentTab = index
@@ -427,8 +433,11 @@ class MainActivity : Activity() {
         tabs.forEachIndexed { i, id ->
             findViewById<Button>(id).apply {
                 isSelected = i == index
-                setBackgroundResource(if (i == index) R.drawable.bg_primary else R.drawable.bg_secondary)
-                setTextColor(getColor(if (i == index) R.color.button_text else R.color.text_primary))
+                setBackgroundResource(if (i == index) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
+                val tint=getColor(if (i == index) R.color.primary else R.color.nav_unselected)
+                setTextColor(tint)
+                compoundDrawableTintList=android.content.res.ColorStateList.valueOf(tint)
+                setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL))
                 contentDescription = text.toString() + if (i == index) ", izabrano" else ""
             }
         }
@@ -536,7 +545,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.morningSummary).text = latest?.let {
             dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end")))
         } ?: "Još nema završene sesije."
-        findViewById<MorningOverviewView>(R.id.morningOverview).render(listOf(
+        findViewById<MorningOverviewView>(R.id.morningOverview).render(if(latest==null) emptyList() else listOf(
             (latest?.optInt("episodes")?.toString() ?: "—") to
                 (if (latest?.optString("detectorVersion") == "breaths_v1") "Detektovani hrkaji" else "Detektovani događaji"),
             (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
@@ -663,10 +672,13 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.fullImportButton).isEnabled =
             !fullBackupBusy && !running
         status.text = when {
-            testing -> "● Test prepoznavanja hrkanja je aktivan"
-            running -> "● Praćenje je aktivno"
-            else -> "● Praćenje nije aktivno"
+            testing -> "Test mikrofona"
+            running -> "Praćenje je aktivno"
+            else -> "Spremno za praćenje"
         }
+        findViewById<TextView>(R.id.monitorSchedule).text =
+            "NOĆNI RASPORED  ·  " + Settings.timeLabel(settings.windowStartMinutes) + " – " + Settings.timeLabel(settings.windowEndMinutes)
+        status.setTextColor(getColor(if(running) R.color.primary else R.color.text_primary))
         if (!running) testStopRequested = false
         snoreTestButton.isEnabled = (!running || (testing && !testStopRequested)) &&
             !fullBackupBusy
@@ -694,7 +706,10 @@ class MainActivity : Activity() {
         val latest = active ?: rows.firstOrNull()
         val selected = rows.firstOrNull { it.optLong("start") == selectedNightStart && it.optLong("end") == selectedNightEnd }
             ?: rows.firstOrNull()
-        findViewById<TextView>(R.id.globalStatus).text = status.text
+        findViewById<TextView>(R.id.globalStatus).apply {
+            text = if(testing) "● Test u toku" else if(running) "● Aktivno praćenje" else "Lokalna obrada · privatno"
+            setTextColor(getColor(if(running) R.color.primary else R.color.text_secondary))
+        }
         if (active != null) {
             val age=System.currentTimeMillis()-active.optLong("lastUpdate",System.currentTimeMillis())
             confidence.text = if (age > 30_000L) {

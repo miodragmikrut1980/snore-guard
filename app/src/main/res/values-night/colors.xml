@@ -4,4 +4,11 @@
     <color name="text_primary">#F4F7FC</color><color name="text_secondary">#B1C0D1</color>
     <color name="warning">#F5C77B</color><color name="button_text">#092C27</color>
     <color name="danger">#FF9696</color>
+    <color name="hero_start">#203D48</color>
+    <color name="hero_end">#19283A</color>
+    <color name="hero_outline">#3D666B</color>
+    <color name="nav_selected">#284C4A</color>
+    <color name="nav_unselected">#B1C0D1</color>
+    <color name="ripple">#2275DDC7</color>
+    <color name="graph_track">#34465E</color>
 </resources>

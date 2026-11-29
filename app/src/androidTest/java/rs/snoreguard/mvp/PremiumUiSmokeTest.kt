@@ -36,6 +36,39 @@ class PremiumUiSmokeTest {
         }
     }
 
+    @Test fun navigationAndScreenshotEvidence() {
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val settings=Settings(ApplicationProvider.getApplicationContext<android.content.Context>())
+        val previous=settings.appearance
+        val tabs=listOf(R.id.tabMonitor,R.id.tabStats,R.id.tabClips,R.id.tabSettings)
+        val names=listOf("monitor","stats","clips","settings")
+        try {
+            for(mode in listOf("light","dark")) {
+                settings.appearance=mode
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    for(i in tabs.indices) {
+                        scenario.onActivity { activity ->
+                            activity.findViewById<Button>(tabs[i]).performClick()
+                            assertTrue(activity.findViewById<Button>(tabs[i]).isSelected)
+                            assertTrue(activity.findViewById<Button>(tabs[i]).compoundDrawables[1]!=null)
+                            val scroll=activity.findViewById<android.widget.ScrollView>(R.id.pageScroll)
+                            scroll.scrollTo(0,0)
+                        }
+                        instrumentation.waitForIdleSync()
+                        val bitmap=instrumentation.uiAutomation.takeScreenshot()
+                        assertNotNull(bitmap)
+                        val dir=java.io.File(instrumentation.targetContext.filesDir,"ui-evidence")
+                        assertTrue(dir.isDirectory || dir.mkdirs())
+                        java.io.File(dir,"${mode}_${names[i]}.png").outputStream().use {
+                            assertTrue(bitmap!!.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+                        }
+                        bitmap?.recycle()
+                    }
+                }
+            }
+        } finally { settings.appearance=previous }
+    }
+
     @Test fun explicitThemesUseCorrectResources() {
         val settings = Settings(ApplicationProvider.getApplicationContext<android.content.Context>())
         val previous = settings.appearance
