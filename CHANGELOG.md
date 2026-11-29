@@ -1,3 +1,10 @@
+## v0.10.7 — Local audio intelligence
+
+- On-demand offline clip analysis: RMS/peak digital level, per-window snoring scores and maximum YAMNet scores for snoring, breathing, cough, speech, music and animals. Scores are not probabilities or calibrated loudness.
+- User-reviewed false alarm categories, counts, CSV and full ZIP backup/restore. Notes and labels remain separate; clearing reviews clears categories.
+- Balance reviewed negative examples across user-specified sources; no automatic labels and no new live classifier suppression rules.
+- Bounded clip analysis on background thread, cancellation and monitoring guard.
+
 ## v0.10.6 — Smart alarm personalization
 
 - Configurable maximum 1–3 notifications, 8/12/16/20-second spacing and 60/90/120/180-second cooldown between series starts. Existing default remains 3/16/60.

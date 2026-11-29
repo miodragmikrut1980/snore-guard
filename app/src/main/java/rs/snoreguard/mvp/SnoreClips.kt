@@ -25,6 +25,16 @@ enum class ClipLabel(val display: String) {
     }
 }
 
+/** Optional user-confirmed source of a false alarm, separate from model scores. */
+enum class FalseAlarmSource(val display: String) {
+    UNSPECIFIED("Nije određeno"), BREATH("Disanje"), COUGH("Kašalj / grlo"),
+    SPEECH("Govor"), MOVEMENT("Pokret / posteljina"), ENVIRONMENT("Okolina / uređaj"),
+    ANIMAL("Kućni ljubimac"), OTHER("Drugi zvuk");
+    companion object {
+        fun fromStored(value: String?) = values().firstOrNull { it.name == value } ?: UNSPECIFIED
+    }
+}
+
 /** Private on-device WAV snippets; never public until shared by the user. */
 data class SnoreClip(
     val filename: String,
@@ -32,7 +42,8 @@ data class SnoreClip(
     val durationMs: Long,
     val bytes: Long,
     val label: ClipLabel = ClipLabel.UNREVIEWED,
-    val note: String = ""
+    val note: String = "",
+    val falseSource: FalseAlarmSource = FalseAlarmSource.UNSPECIFIED
 )
 
 /** Fully validated audio staged in an app-private temporary folder. */
@@ -55,7 +66,9 @@ class SnoreClipStore(context: Context) {
                 SnoreClip(name, item.optLong("recordedAt"),
                     item.optLong("durationMs"), item.optLong("bytes"),
                     ClipLabel.fromStored(item.optString("label")),
-                    item.optString("note").take(160))
+                    item.optString("note").take(160),
+                    if (ClipLabel.fromStored(item.optString("label")) == ClipLabel.FALSE_ALARM)
+                        FalseAlarmSource.fromStored(item.optString("falseSource")) else FalseAlarmSource.UNSPECIFIED)
             )
         }
         clips.sortedByDescending { it.recordedAt }
@@ -105,7 +118,7 @@ class SnoreClipStore(context: Context) {
                     .put("durationMs", clip.durationMs)
                     .put("bytes", clip.bytes)
                     .put("label", clip.label.name)
-                    .put("note", clip.note))
+                    .put("note", clip.note).put("falseSource", clip.falseSource.name))
             }
             check(prefs.edit().putString("clips", array.toString()).commit()) {
                 "Cannot save clip metadata"
@@ -126,7 +139,7 @@ class SnoreClipStore(context: Context) {
      * Locally review an existing WAV. Labels calibrate the local detector; YAMNet weights are unchanged.
      * Unknown file names and path traversal attempts are rejected.
      */
-    fun setReview(filename: String, label: ClipLabel, note: String): Boolean = synchronized(lock) {
+    fun setReview(filename: String, label: ClipLabel, note: String, source: FalseAlarmSource? = null): Boolean = synchronized(lock) {
         if (!validFile.matches(filename)) return@synchronized false
         val clip = list().firstOrNull { it.filename == filename } ?: return@synchronized false
         val clean = note.trim().take(160)
@@ -139,6 +152,8 @@ class SnoreClipStore(context: Context) {
             if (item.optString("filename") == clip.filename) {
                 item.put("label", label.name)
                 item.put("note", clean)
+                item.put("falseSource", if (label == ClipLabel.FALSE_ALARM)
+                    (source ?: clip.falseSource).name else FalseAlarmSource.UNSPECIFIED.name)
                 found = true
             }
         }
@@ -150,13 +165,14 @@ class SnoreClipStore(context: Context) {
         val array = try { JSONArray(prefs.getString("clips", "[]")) }
             catch (_: Exception) { return@synchronized false }
         for (i in 0 until array.length()) array.optJSONObject(i)?.put("label", ClipLabel.UNREVIEWED.name)
+            ?.put("falseSource", FalseAlarmSource.UNSPECIFIED.name)
         prefs.edit().putString("clips", array.toString()).commit()
     }
 
     /** Review metadata only; no WAV data is exported by this method. */
     fun exportReviewsCsv(): String = synchronized(lock) {
         val header = listOf("recorded_local", "duration_seconds", "user_label",
-            "user_note", "wav_filename", "size_bytes")
+            "user_note", "wav_filename", "size_bytes", "false_alarm_source")
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.ROOT)
         buildString {
             append(CsvCell.row(header)).append("\r\n")
@@ -167,7 +183,8 @@ class SnoreClipStore(context: Context) {
                     clip.label.name,
                     clip.note,
                     clip.filename,
-                    clip.bytes.toString()
+                    clip.bytes.toString(),
+                    clip.falseSource.name
                 ))).append("\r\n")
             }
         }
@@ -222,7 +239,7 @@ class SnoreClipStore(context: Context) {
                     .put("durationMs", clip.durationMs)
                     .put("bytes", clip.bytes)
                     .put("label", clip.label.name)
-                    .put("note", clip.note))
+                    .put("note", clip.note).put("falseSource", clip.falseSource.name))
             }
             check(prefs.edit().putString("clips", array.toString()).commit()) {
                 "Nije uspelo čuvanje WAV metapodataka."
@@ -246,7 +263,7 @@ class SnoreClipStore(context: Context) {
                 .put("durationMs", clip.durationMs)
                 .put("bytes", clip.bytes)
                 .put("label", clip.label.name)
-                .put("note", clip.note))
+                .put("note", clip.note).put("falseSource", clip.falseSource.name))
         }
         // Remove the actual private WAV first. Never hide a file that failed to delete.
         val wav = File(dir, filename)

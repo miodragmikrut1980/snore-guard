@@ -14,8 +14,12 @@ object ReviewedClipProfile {
              keepGoing: () -> Boolean): AdaptiveSnoreProfile {
         val examples = ArrayList<AdaptiveSnoreProfile.Example>()
         val clips = store.list()
-        val selected = clips.filter { it.label == ClipLabel.SNORE }.take(12) +
-            clips.filter { it.label == ClipLabel.FALSE_ALARM }.take(12)
+        // Round-robin across user-confirmed noise sources to avoid one common
+        // source occupying every negative example. Unspecified remains usable.
+        val groups = clips.filter { it.label == ClipLabel.FALSE_ALARM }
+            .groupBy { it.falseSource }.values
+        val negatives = (0 until 12).flatMap { index -> groups.mapNotNull { it.getOrNull(index) } }.take(12)
+        val selected = clips.filter { it.label == ClipLabel.SNORE }.take(12) + negatives
         for (clip in selected) {
             if (!keepGoing()) break
             val file = store.fileFor(clip.filename) ?: continue

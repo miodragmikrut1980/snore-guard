@@ -53,6 +53,7 @@ class FullBackupArchive(context: Context) {
                 .put("bytes", f.length())
                 .put("label", clip.label.name)
                 .put("note", clip.note)
+                .put("falseSource", clip.falseSource.name)
                 .put("sha256", digestFile(f)))
             files.add(clip to f)
         }
@@ -185,8 +186,11 @@ class FullBackupArchive(context: Context) {
                 }
                 val note = item.optString("note")
                 require(note.length <= 160) { "Predugacka beleska." }
+                val source = item.optString("falseSource", FalseAlarmSource.UNSPECIFIED.name)
+                require(FalseAlarmSource.values().any { it.name == source }) { "Nepoznat uzrok lažnog alarma." }
+                require(labelName == ClipLabel.FALSE_ALARM.name || source == FalseAlarmSource.UNSPECIFIED.name)
                 staged.add(StagedSnoreClip(SnoreClip(filename, at, duration, file.length(),
-                    ClipLabel.valueOf(labelName), note), file))
+                    ClipLabel.valueOf(labelName), note, FalseAlarmSource.valueOf(source)), file))
             }
             // Never overwrite existing WAVs: use only free slots.
             val clipResult = clips.importStaged(staged)

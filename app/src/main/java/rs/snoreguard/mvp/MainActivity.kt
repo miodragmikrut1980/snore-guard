@@ -79,6 +79,8 @@ class MainActivity : Activity() {
     private var lastHistorySignature = ""
     private var trendDays = 7
     private var lastClipSignature = ""
+    @Volatile private var audioAnalysisGeneration = 0
+    private var audioAnalysisDialog: AlertDialog? = null
     private val handler = Handler(Looper.getMainLooper())
     private var pendingAction: String? = null
     private val dateFormat = SimpleDateFormat("dd.MM. HH:mm", Locale.forLanguageTag("sr-RS"))
@@ -483,6 +485,7 @@ class MainActivity : Activity() {
             return
         }
         if (action == "start" || action == "snore_test") {
+            cancelAudioAnalysis()
             if (manualBurst.isRunning) { toast("Prvo završi test alarma."); return }
             val isTest = action == "snore_test"
             if (!isTest && !NightWindow.isNight(
@@ -1109,7 +1112,7 @@ class MainActivity : Activity() {
             "Sačuvano: ${clips.size} WAV snimaka • ocenjeno: $reviewed. " +
                 "Dodirni snimak za slušanje, ocenu ili belešku."
         }
-        val signature = settings.adaptiveDetection.toString() + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note }
+        val signature = settings.adaptiveDetection.toString() + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
         clipList.removeAllViews()
@@ -1142,12 +1145,19 @@ class MainActivity : Activity() {
                     }.show()
             }
         })
+        val sources = clips.filter { it.label == ClipLabel.FALSE_ALARM }.groupingBy { it.falseSource }.eachCount()
+        if (sources.isNotEmpty()) clipList.addView(TextView(this).apply {
+            text = "Uzroci lažnih alarma (tvoje ocene)\n" +
+                sources.entries.sortedByDescending { it.value }.joinToString("\n") { "${it.key.display}: ${it.value}" }
+            setTextColor(getColor(R.color.text_primary))
+        })
         val format = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.forLanguageTag("sr-RS"))
         for (clip in clips.take(40)) {
             val button = Button(this).apply {
                 text = format.format(Date(clip.recordedAt)) + "  •  " +
                     (clip.durationMs / 1000) + " s • " + clip.label.display +
-                    if (clip.note.isBlank()) "" else " • Beleška: " + clip.note.take(45)
+                    (if (clip.label == ClipLabel.FALSE_ALARM) " · " + clip.falseSource.display else "") +
+                    (if (clip.note.isBlank()) "" else " • Beleška: " + clip.note.take(45))
                 isAllCaps = false
                 setTextColor(getColor(R.color.text_primary))
                 setOnClickListener { chooseClipAction(clip) }
@@ -1174,12 +1184,105 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Otkaži", null)
             .setPositiveButton("Sačuvaj") { _, _ ->
-                if (clipStore.setReview(clip.filename, labels[selected], clip.note)) {
+                if (labels[selected] == ClipLabel.FALSE_ALARM) {
+                    editFalseSource(clip)
+                } else if (clipStore.setReview(clip.filename, labels[selected], clip.note)) {
                     lastClipSignature = ""
                     showSavedClips()
                     toast("Ocena sačuvana. Detekcija se prilagođava od sledeće sesije.")
                 } else toast("Ocena nije sačuvana.")
             }.show()
+    }
+
+    private fun editFalseSource(clip: SnoreClip) {
+        val sources = FalseAlarmSource.values()
+        var index = clip.falseSource.ordinal
+        AlertDialog.Builder(this).setTitle("Šta se čuje umesto hrkanja?")
+            .setSingleChoiceItems(sources.map { it.display }.toTypedArray(),index) { _, which -> index=which }
+            .setNegativeButton("Otkaži",null)
+            .setPositiveButton("Sačuvaj") { _,_ ->
+                if (clipStore.setReview(clip.filename,ClipLabel.FALSE_ALARM,clip.note,sources[index])) {
+                    lastClipSignature = ""
+                    showSavedClips()
+                    toast("Ocena sačuvana. Važi od sledećeg praćenja.")
+                } else toast("Ocena nije sačuvana.")
+            }.show()
+    }
+
+    private fun cancelAudioAnalysis() {
+        audioAnalysisGeneration++
+        audioAnalysisDialog?.dismiss()
+        audioAnalysisDialog = null
+    }
+
+    private fun analyseClip(clip: SnoreClip) {
+        if (MonitorService.isActive || fullBackupBusy) {
+            toast("Zaustavi praćenje ili backup pre AI analize snimka."); return
+        }
+        val file = clipStore.fileFor(clip.filename) ?: run { toast("Snimak nije dostupan."); return }
+        stopPlayback()
+        cancelAudioAnalysis()
+        val generation = audioAnalysisGeneration
+        val threshold = settings.sensitivity.modelThreshold
+        val dialog = AlertDialog.Builder(this).setTitle("Lokalna AI analiza")
+            .setMessage("Analiziram sačuvani WAV snimak…")
+            .setNegativeButton("Otkaži",null).create()
+        audioAnalysisDialog = dialog
+        dialog.setOnDismissListener {
+            if (audioAnalysisGeneration == generation) audioAnalysisGeneration++
+            if (audioAnalysisDialog === dialog) audioAnalysisDialog = null
+        }
+        dialog.show()
+        Thread({
+            val result = runCatching {
+                val samples = ClipAudioAnalysis.readWav(file)
+                YamnetSnoreDetector(applicationContext).use { model ->
+                    ClipAudioAnalysis.analyse(samples,threshold,model::classifyScores) {
+                        generation == audioAnalysisGeneration && !MonitorService.isActive
+                    }
+                }
+            }
+            handler.post {
+                if (generation != audioAnalysisGeneration || isFinishing || isDestroyed || MonitorService.isActive) return@post
+                dialog.dismiss()
+                result.onSuccess { showAudioAnalysis(clip,it) }
+                    .onFailure { toast("Analiza nije uspela: " + (it.message ?: "greška")) }
+            }
+        },"SnoreGuardClipAnalysis").start()
+    }
+
+    private fun showAudioAnalysis(clip: SnoreClip, result: ClipAudioAnalysis.Result) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (16 * resources.displayMetrics.density).toInt()
+            setPadding(padding,padding,padding,padding)
+        }
+        fun label(value: String) {
+            panel.addView(TextView(this).apply { text=value; textSize=14f; setTextColor(getColor(R.color.text_primary)) })
+        }
+        fun db(value: Double?) = value?.let { NightReport.decimal(it) + " dBFS" } ?: "Tišina"
+        label("Trajanje: ${NightReport.decimal(result.durationMs/1000.0)} s\nProsečan nivo signala (RMS): ${db(result.rmsDbfs)}\nVršni nivo: ${db(result.peakDbfs)}")
+        label("\nNajviši skorovi AI klasa (nisu procenti verovatnoće)")
+        panel.addView(AnalyticsRowsView(this).apply {
+            render(ClipAudioAnalysis.Sound.values().mapIndexed { i,sound ->
+                AnalyticsRowsView.Row(sound.display,result.peaks[i].toDouble(),
+                    "Maks. skor: " + String.format(Locale.ROOT,"%.3f",result.peaks[i]))
+            })
+        })
+        label("\nHrkanje iznad baznog praga ${result.threshold}: ${result.positiveWindows}/${result.frames.size} preklapajućih prozora. Nije trajanje hrkanja u sekundama.")
+        label("\nVremenska analiza: skor hrkanja po početku prozora (0,975 s; korak 0,5 s)")
+        panel.addView(AnalyticsRowsView(this).apply {
+            render(result.frames.map { frame ->
+                AnalyticsRowsView.Row(String.format(Locale.ROOT,"%.1f s",frame.atMs/1000.0),
+                    frame.scores[0].toDouble(),"Skor hrkanja: " + String.format(Locale.ROOT,"%.3f",frame.scores[0]))
+            })
+        })
+        label("\nDigitalni nivo zavisi od mikrofona i udaljenosti. Nije mera glasnoće u dB SPL niti medicinski nalaz. AI ne menja tvoju ocenu.")
+        val scroll = android.widget.ScrollView(this).apply { addView(panel) }
+        audioAnalysisDialog = AlertDialog.Builder(this).setTitle("AI analiza snimka")
+            .setView(scroll).setNegativeButton("Zatvori",null)
+            .setPositiveButton("Oceni snimak") { _,_ -> editClipLabel(clip) }.create()
+        audioAnalysisDialog?.show()
     }
 
     private fun editClipNote(clip: SnoreClip) {
@@ -1232,13 +1335,14 @@ class MainActivity : Activity() {
             .setTitle("Zvučni snimak • " + clip.label.display)
 
             .setItems(arrayOf("Preslušaj", "Označi: hrkanje / lažni alarm",
-                "Dodaj ili izmeni belešku", "Podeli WAV sa lekarom", "Obriši")) { _, which ->
+                "Dodaj ili izmeni belešku", "Podeli WAV sa lekarom", "Obriši", "AI analiza zvuka")) { _, which ->
                 val file = clipStore.fileFor(clip.filename)
                 if (file == null) {
                     toast("Snimak nije dostupan.")
                     return@setItems
                 }
                 when (which) {
+                    5 -> analyseClip(clip)
                     0 -> playClip(clip)
                     1 -> editClipLabel(clip)
                     2 -> editClipNote(clip)
@@ -1478,6 +1582,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(updater)
+        cancelAudioAnalysis()
         stopPlayback()
         clearSleep()
         super.onPause()
