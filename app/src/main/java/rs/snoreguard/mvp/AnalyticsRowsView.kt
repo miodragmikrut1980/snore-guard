@@ -35,6 +35,41 @@ class AnalyticsRowsView @JvmOverloads constructor(context: Context, attrs: Attri
         }
         val maxA = (rows.mapNotNull { it.primary }.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
         val maxB = (rows.mapNotNull { it.secondary }.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+        // Compact overview chart; detailed accessible rows remain below.
+        val chart = object : View(context) {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val left = dp(12).toFloat()
+                val right = width - left
+                val top = dp(12).toFloat()
+                val bottom = height - dp(28).toFloat()
+                if (right <= left || bottom <= top) return
+                for (i in 0..4) {
+                    val y = top + (bottom-top)*i/4f
+                    p.color = track; p.strokeWidth = 1f
+                    canvas.drawLine(left,y,right,y,p)
+                }
+                val step = (right-left)/rows.size
+                val barWidth = (step*.52f).coerceAtMost(dp(18).toFloat())
+                rows.forEachIndexed { i, row ->
+                    val value = row.primary ?: return@forEachIndexed
+                    val x = left + step*(i+.5f)
+                    val y = bottom - (bottom-top)*(value/maxA).coerceIn(0.0,1.0).toFloat()
+                    p.shader = android.graphics.LinearGradient(x,top,x,bottom,
+                        accent,context.getColor(R.color.primary),android.graphics.Shader.TileMode.CLAMP)
+                    canvas.drawRoundRect(x-barWidth/2,y,x+barWidth/2,bottom,dp(3).toFloat(),dp(3).toFloat(),p)
+                    p.shader = null
+                    if (i == 0 || i == rows.lastIndex || i % ((rows.size+3)/4).coerceAtLeast(1) == 0) {
+                        p.color = muted; p.textSize = dp(10).toFloat()
+                        p.textAlign = android.graphics.Paint.Align.CENTER
+                        canvas.drawText(row.title.take(5),x,bottom+dp(16),p)
+                    }
+                }
+            }
+        }
+        chart.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        addView(chart, LayoutParams(LayoutParams.MATCH_PARENT, dp(170)))
         rows.forEachIndexed { index, r ->
             val panel = LinearLayout(context).apply {
                 orientation = VERTICAL
