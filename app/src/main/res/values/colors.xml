@@ -1,14 +1,14 @@
 <resources>
-    <color name="background">#F2F6FA</color><color name="card">#FFFFFF</color>
-    <color name="card_outline">#D9E3EB</color><color name="primary">#08796B</color>
-    <color name="text_primary">#17283C</color><color name="text_secondary">#52667A</color>
+    <color name="background">#F4F2FC</color><color name="card">#FFFFFF</color>
+    <color name="card_outline">#E1DDF1</color><color name="primary">#6650B8</color>
+    <color name="text_primary">#201A40</color><color name="text_secondary">#625D79</color>
     <color name="warning">#895306</color><color name="button_text">#FFFFFF</color>
     <color name="danger">#B83E43</color>
-    <color name="hero_start">#E1F5EE</color>
-    <color name="hero_end">#F8FCFA</color>
-    <color name="hero_outline">#B8DED3</color>
-    <color name="nav_selected">#D9EEE8</color>
-    <color name="nav_unselected">#52667A</color>
-    <color name="ripple">#2208796B</color>
-    <color name="graph_track">#E2EAF0</color>
+    <color name="hero_start">#EAE4FF</color>
+    <color name="hero_end">#F9F7FF</color>
+    <color name="hero_outline">#D8CEF6</color>
+    <color name="nav_selected">#E8E0FF</color>
+    <color name="nav_unselected">#625D79</color>
+    <color name="ripple">#226650B8</color>
+    <color name="graph_track">#E4DFF0</color>
 </resources>
