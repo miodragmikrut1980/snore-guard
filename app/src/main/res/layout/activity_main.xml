@@ -182,6 +182,15 @@
             <rs.snoreguard.mvp.SleepTimelineView android:id="@+id/sleepTimeline"
                 android:layout_width="match_parent" android:layout_height="215dp" android:visibility="gone"
                 android:contentDescription="Faze sna i vremenske oznake detektovanih hrkanja i poslatih obaveštenja" />
+            <LinearLayout android:id="@+id/sleepInsightsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hrkanje i alarmi po fazama" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+                <TextView android:id="@+id/sleepInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepPhaseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Smirivanje nakon alarma po fazi" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+                <TextView android:id="@+id/sleepResponseSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepResponseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ovo je vremenska povezanost, ne dokaz efekta alarma, buđenja ili medicinski nalaz. Podaci sna ne ulaze u backup." android:textSize="12sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+            </LinearLayout>
         </LinearLayout>
         </LinearLayout>
         <Button android:id="@+id/hourlyToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Hrkanje po satima  +"/>

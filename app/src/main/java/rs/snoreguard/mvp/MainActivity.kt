@@ -905,6 +905,9 @@ class MainActivity : Activity() {
         sleepGeneration++
         sleepChoiceDialog?.dismiss(); sleepChoiceDialog = null
         findViewById<SleepTimelineView>(R.id.sleepTimeline)?.show(null)
+        findViewById<LinearLayout>(R.id.sleepInsightsPanel)?.visibility = android.view.View.GONE
+        findViewById<AnalyticsRowsView>(R.id.sleepPhaseRows)?.render(emptyList())
+        findViewById<AnalyticsRowsView>(R.id.sleepResponseRows)?.render(emptyList())
         findViewById<TextView>(R.id.sleepDetails)?.text =
             "Učitaj san za izabranu završenu noć. Faze zavise od izvora. Podaci se ne čuvaju."
     }
@@ -962,30 +965,51 @@ class MainActivity : Activity() {
         }
         val events = offsets("eventOffsetsV1", SleepTimeline.SNORE_LIMIT)
         val notifications = offsets("notificationOffsetsV1", SleepTimeline.ALERT_LIMIT)
-        val durations = SleepTimeline.durationByKind(night)
+        val response = AlertResponseRecord.read(item)
+        val eventsTotal = if (item.has("episodes")) item.optInt("episodes") else null
+        val notificationsTotal = if (item.has("notifications")) item.optInt("notifications") else null
+        val insights = SleepInsights.calculate(start,end,night,
+            SleepInsights.Markers(events,eventsTotal),
+            SleepInsights.Markers(notifications,notificationsTotal),response)
         val text = StringBuilder("Izvor: ").append(night.source)
             .append("\nZapis: ").append(dateFormat.format(Date(night.start))).append(" – ").append(dateFormat.format(Date(night.end)))
-            .append("\nPreklapanje sa praćenjem: ").append(SleepTimeline.overlap(start,end,night)/60000).append(" min")
+            .append("\nPreklapanje sa praćenjem: ").append(NightReport.decimal(insights.overlapMs/60000.0)).append(" min")
+            .append("\nPoznata faza / stanje: ").append(NightReport.decimal(insights.knownPhaseMs/60000.0)).append(" min")
         if (night.stages.isEmpty()) text.append("\nIzvor nije prosledio faze sna.")
-        else durations.filterValues { it > 0 }.forEach { (kind, ms) ->
-            text.append("\n").append(kind.label).append(": ").append(ms/60000).append(" min")
-        }
-        if (events == null || notifications == null) text.append("\nStara sesija: nema tačnih oznaka hrkanja/obaveštenja.")
-        else {
-            text.append("\nVremenske oznake (1 s): ").append(events.size).append("/").append(item.optInt("episodes"))
-                .append(" hrkanja, ").append(notifications.size).append("/").append(item.optInt("notifications")).append(" obaveštenja.")
-            if (events.size < item.optInt("episodes") || notifications.size < item.optInt("notifications"))
-                text.append("\nPrikaz oznaka je nepotpun (ograničenje ili nedostajući podaci).")
-            if (night.stages.isNotEmpty() && events.isNotEmpty()) {
-                text.append("\nZabeležena hrkanja po fazama (ne stopa po satu):")
-                events.groupingBy { SleepTimeline.kindAt(it,night.stages) }.eachCount().forEach { (kind, count) ->
-                    text.append("\n").append(kind.label).append(": ").append(count)
-                }
-            }
-        }
-        text.append("\nFaze su procena izvora; poslato obaveštenje nije potvrda vibracije niti buđenja.")
+        if (insights.stageConflict) text.append("\nFaze izvora se preklapaju ili su neispravne; ne pripisujem događaje fazama.")
+        text.append("\nFaze su procena izvora. Obaveštenje nije potvrda vibracije ili buđenja.")
         findViewById<TextView>(R.id.sleepDetails).text = text.toString()
         findViewById<SleepTimelineView>(R.id.sleepTimeline).show(night,start,end,events.orEmpty(),notifications.orEmpty())
+        val panel = findViewById<LinearLayout>(R.id.sleepInsightsPanel)
+        panel.visibility = android.view.View.VISIBLE
+        fun markersLabel(count: Int?, complete: Boolean) = when {
+            count == null -> "nema oznaka"
+            complete -> count.toString()
+            else -> "$count (nepotpuno)"
+        }
+        findViewById<TextView>(R.id.sleepInsightsSummary).text =
+            "Hrkanje: ${events?.size ?: "—"}/${eventsTotal ?: "—"} oznaka · Obaveštenja: ${notifications?.size ?: "—"}/${notificationsTotal ?: "—"}\n" +
+            "Van zajedničkog intervala ili na njegovoj granici: ${insights.outsideEvents ?: "—"} hrkanja / ${insights.outsideNotifications ?: "—"} obav.\n" +
+            "Trajanje je preklapanje u satnom vremenu, ne stvarna pokrivenost mikrofona po fazi."
+        findViewById<AnalyticsRowsView>(R.id.sleepPhaseRows).render(insights.phases.map { phase ->
+            AnalyticsRowsView.Row(
+                phase.kind.label + " · " + NightReport.decimal(phase.durationMs/60000.0) + " min",
+                phase.snoreMarkers?.toDouble(),"Oznake hrkanja: " + markersLabel(phase.snoreMarkers,insights.eventsComplete),
+                phase.notificationMarkers?.toDouble(),"Oznake obaveštenja: " + markersLabel(phase.notificationMarkers,insights.notificationsComplete))
+        })
+        findViewById<TextView>(R.id.sleepResponseSummary).text = if (response?.series == null)
+            "Nema vremenskih oznaka reakcija. Dostupno za nove sesije od v0.12.0."
+        else "Zabeležene reakcije: ${response.series.size}/${response.started} serija. Van intervala: ${insights.outsideSeries ?: "—"}." +
+            (if (!insights.seriesComplete) " Nepotpuni podaci; procenti se odnose samo na zabeležene serije." else "") +
+            "\nFaza pri prvom obaveštenju, ne nužno tokom svih 60 s procene."
+        findViewById<AnalyticsRowsView>(R.id.sleepResponseRows).render(
+            insights.phases.filter { it.responseSeries > 0 }.map { phase ->
+                val percent = phase.settledPercent
+                AnalyticsRowsView.Row(phase.kind.label,percent?.div(100),
+                    (percent?.let { NightReport.decimal(it) + "% · " } ?: "Nema procene · ") +
+                        "${phase.settled}/${phase.assessed} smirivanja; ${phase.inconclusive} neprocenjenih" +
+                        if (phase.assessed in 1..4) " · mali uzorak" else "")
+            })
     }
 
     private fun showAdvancedAnalytics(item: JSONObject?, active: Boolean) {

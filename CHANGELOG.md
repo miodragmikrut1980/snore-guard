@@ -1,3 +1,10 @@
+## v0.12.0 — Sleep Insights
+
+- Compare saved snore and notification markers by Health Connect phase within the common monitoring/sleep interval; unknown gaps and incomplete markers are explicit.
+- Store bounded first-notification time and observational response outcome per completed series for new nights. Compare assessed settling by phase at first notification; no causal or clinical claims.
+- Older sessions retain their existing data; sleep records are read on request and never added to the backup. New timestamped response data is part of SnoreGuard statistics.
+- Tests for clipped overlaps, gaps, conflicting phases, incomplete observations and recorded response outcomes.
+
 ## v0.11.1 — Stability and UI polish
 
 - Preserve per-tab scroll and expanded sections on recreation; restore the selected clip filter.

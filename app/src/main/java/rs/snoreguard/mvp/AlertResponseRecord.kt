@@ -1,6 +1,7 @@
 package rs.snoreguard.mvp
 
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** Compact backward-compatible session field. Missing means not measured. */
 object AlertResponseRecord {
@@ -17,7 +18,14 @@ object AlertResponseRecord {
         .put("started", s.started).put("quiet", s.quiet).put("returned", s.returned)
         .put("continued", s.continued).put("inconclusive", s.inconclusive)
         .put("pending", s.pending).put("smartSuppressed", s.smartSuppressed)
-        .apply { s.timing?.let { put("timing", encodeTiming(it)) } }
+        .apply {
+            s.timing?.let { put("timing", encodeTiming(it)) }
+            s.series?.let { rows ->
+                val array = JSONArray()
+                rows.forEach { array.put(JSONObject().put("at",it.postedAt).put("outcome",it.outcome.name)) }
+                put("seriesV1",array)
+            }
+        }
 
     fun read(item: JSONObject?): AlertResponseTracker.Snapshot? {
         val obj = item?.optJSONObject("alertResponse") ?: return null
@@ -27,10 +35,28 @@ object AlertResponseRecord {
             if (!value.isFinite() || value !in 0.0..100_000.0 || value % 1.0 != 0.0) return null
             value.toInt()
         }
-        val s = AlertResponseTracker.Snapshot(values[0], values[1], values[2], values[3],
+        var s = AlertResponseTracker.Snapshot(values[0], values[1], values[2], values[3],
             values[4], values[5], values[6])
         if (s.pending !in 0..1 || s.started != s.assessed + s.inconclusive + s.pending ||
             s.smartSuppressed > 2L * s.started) return null
+        if (obj.has("seriesV1")) {
+            val array = obj.optJSONArray("seriesV1") ?: return null
+            if (array.length() > AlertResponseTracker.SERIES_LIMIT || array.length() > s.started - s.pending) return null
+            val rows = (0 until array.length()).map { i ->
+                val row = array.optJSONObject(i) ?: return null
+                val at = (row.opt("at") as? Number)?.toDouble() ?: return null
+                if (!at.isFinite() || at !in 1.0..253402300799999.0 || at % 1.0 != 0.0) return null
+                val outcome = AlertResponseTracker.Outcome.values().firstOrNull { it.name == row.optString("outcome") } ?: return null
+                AlertResponseTracker.Series(at.toLong(),outcome)
+            }
+            if (rows.zipWithNext().any { it.first.postedAt > it.second.postedAt }) return null
+            val totals = rows.groupingBy { it.outcome }.eachCount()
+            if ((totals[AlertResponseTracker.Outcome.QUIET] ?: 0) > s.quiet ||
+                (totals[AlertResponseTracker.Outcome.RETURNED] ?: 0) > s.returned ||
+                (totals[AlertResponseTracker.Outcome.CONTINUED] ?: 0) > s.continued ||
+                (totals[AlertResponseTracker.Outcome.INCONCLUSIVE] ?: 0) > s.inconclusive) return null
+            s = s.copy(series = rows)
+        }
         if (!obj.has("timing")) return s
         val raw = obj.optJSONObject("timing") ?: return null
         val v = timingColumns.map { key ->

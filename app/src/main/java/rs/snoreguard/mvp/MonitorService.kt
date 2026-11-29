@@ -81,7 +81,7 @@ class MonitorService : Service() {
                 throw e // AlarmBurst will cancel the rest of this series.
             }
             store.incrementNotifications()
-            if (step == 1 && !sessionTesting) response.firstPosted()
+            if (step == 1 && !sessionTesting) response.firstPosted(System.currentTimeMillis())
         },
         totalAlerts = steps,
         intervalMillis = plan.intervalMillis
