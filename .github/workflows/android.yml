@@ -31,6 +31,20 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Verify APK and create build identity report
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SDK="${ANDROID_HOME}/build-tools/35.0.0"
+          "$SDK/apksigner" verify --verbose --print-certs "$APK" > apk-identity.txt
+          "$SDK/aapt" dump badging "$APK" | grep '^package:' >> apk-identity.txt
+          sha256sum "$APK" >> apk-identity.txt
+      - name: Upload APK identity report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnoreGuard-build-${{ github.run_number }}-identity
+          path: apk-identity.txt
+          retention-days: 7
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@v4

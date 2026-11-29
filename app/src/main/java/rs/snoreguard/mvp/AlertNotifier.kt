@@ -36,7 +36,7 @@ object AlertNotifier {
         nm.createNotificationChannel(vibrate)
     }
 
-    fun monitorNotification(context: Context, testing: Boolean = false): Notification {
+    fun monitorNotification(context: Context, testing: Boolean = false, warning: String? = null): Notification {
         val intent = PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -47,8 +47,10 @@ object AlertNotifier {
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(if (testing) "SnoreGuard testira prepoznavanje hrkanja"
                 else "SnoreGuard prati hrkanje")
-            .setContentText(if (testing) "Test traje 90 sekundi; zvuk se ne čuva."
-                else "Mikrofon radi; WAV isečci se čuvaju samo ako si uključio snimanje.")
+            .setContentText(warning ?: if (testing) "Test traje 90 sekundi; zvuk se ne čuva."
+                else "Praćenje aktivno; WAV isečci samo ako je snimanje uključeno.")
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(intent)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)

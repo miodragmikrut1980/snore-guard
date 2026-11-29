@@ -47,6 +47,8 @@
                 android:textColor="@color/button_text" android:textStyle="bold"
                 android:background="@drawable/bg_primary" />
         </LinearLayout>
+        <TextView android:id="@+id/setupStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+        <Button android:id="@+id/setupGuideButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Priprema telefona i sata" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" android:layout_marginTop="6dp"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="22dp" android:text="Poslednja noć" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
         <TextView android:id="@+id/morningSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -71,6 +73,7 @@
             android:layout_height="wrap_content" android:layout_marginTop="7dp"
             android:text="Test ×3 (0/16/32 s) radi i tokom dana. Ostavi aplikaciju otvorenu."
             android:textColor="@color/text_secondary" android:textSize="12sp" />
+        <Button android:id="@+id/confirmWatchButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Potvrdi vibracije na satu" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" android:enabled="false" android:layout_marginTop="8dp"/>
         <Button android:id="@+id/snoreTestButton" android:layout_width="match_parent"
             android:layout_height="54dp" android:layout_marginTop="14dp"
             android:text="Testiraj prepoznavanje hrkanja (90 s)"

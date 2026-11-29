@@ -13,6 +13,10 @@ class NightWatchdog(private val clock: () -> Long) {
         lastProgress = clock()
         reported = false
     }
+    @Synchronized fun currentStall(): Incident? {
+        val age = clock() - lastProgress
+        return if (age >= phase.timeout) Incident(phase,age) else null
+    }
     @Synchronized fun check(): Incident? {
         val age = clock() - lastProgress
         if (age < phase.timeout || reported) return null

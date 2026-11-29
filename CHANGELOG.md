@@ -1,3 +1,11 @@
+## v0.14.0 — Production readiness
+
+- Guided phone/watch setup, automatic Android readiness summary and explicit manual watch-test confirmation (expires after seven days or plan change).
+- Renewable bounded wake lease while monitoring progresses, visible ongoing-status warning on watchdog stall, no automatic restart. Keep detector cadence unchanged; battery savings not yet measured.
+- Harden recorder cleanup and finalization, service-level notification readiness check.
+- APK identity report: package/version/certificate/digest. Signed workflow artifact naming and report; owner must configure private signing secrets.
+- Tests for readiness, confirmation expiry and watchdog status.
+
 ## v0.13.0 — Personal AI
 
 - Conservative conflict veto: a single highly similar opposite label can block threshold changes. Exclude identical reviewed pre-roll duplicates from calibration.

@@ -82,3 +82,7 @@ doctor and do not uninstall the older app until you have what you need.
 Full ZIP import supports up to 365 historical sessions and up to 40 WAVs.
 It does not overwrite local WAVs: when there are not enough free slots, clips
 from the backup are skipped with a visible count. The ZIP is **not encrypted**.
+
+## v0.14.0 build identity
+
+Every successful debug workflow publishes a separate APK identity report with package, version, certificate and SHA-256 file digest. Debug signing is not a stable release identity. The manual signed release workflow verifies the configured expected certificate and publishes a release identity report. Secrets must be configured by the owner; do not paste the keystore or passwords into chat. Compare the installed certificate with the prospective APK before uninstalling or migrating. A full ZIP backup should be independently verified before a signature migration.

@@ -86,6 +86,8 @@ class MainActivity : Activity() {
     private var navigationReady = false
     private var scrollGeneration = 0
     private var audioAnalysisBusy = false
+    private var watchTestCompletedFingerprint: String? = null
+    private var watchTestCompletedAt = 0L
     private val sectionStates = mutableMapOf<Int,Boolean>()
     @Volatile private var audioAnalysisGeneration = 0
     private var audioAnalysisDialog: AlertDialog? = null
@@ -282,9 +284,9 @@ class MainActivity : Activity() {
         diagnostics = findViewById(R.id.diagnosticsText)
         setupProfileControls()
         findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
-        findViewById<Button>(R.id.readinessButton).setOnClickListener {
-            readinessStatus.text = evaluateReadiness()
-        }
+        findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
+        findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
+        findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
         findViewById<Button>(R.id.appSettingsButton).setOnClickListener {
             startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:$packageName")))
@@ -584,6 +586,7 @@ class MainActivity : Activity() {
                     toast("Test nije uspeo: ${ex.message}")
                 }
             } else if (!manualBurst.isRunning) {
+                settings.clearWatchConfirmation()
                 configureTestBurst()
                 testBurst.isEnabled = false
                 testBurstStatus.text = "Počinje test: ${settings.alarmPlan.steps} obaveštenja"
@@ -625,6 +628,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_SETUP) { refreshReadiness(); return }
         if (requestCode == REQUEST_SLEEP) {
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
                 "Dozvola data. Dodirni Učitaj san." else "Dozvola za san nije data.")
@@ -713,6 +717,8 @@ class MainActivity : Activity() {
             }
         }
         if (currentTab == 2) showSavedClips()
+        if (currentTab == 0) refreshReadiness()
+        findViewById<Switch>(R.id.phoneVibrationSwitch).isEnabled = !manualBurst.isRunning
         test.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
         testBurst.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
         alertModeSpinner.isEnabled = !manualBurst.isRunning
@@ -1669,6 +1675,9 @@ class MainActivity : Activity() {
     private fun configureTestBurst() {
         if (::manualBurst.isInitialized) manualBurst.cancel()
         val plan = settings.alarmPlan
+        val fingerprint = ProductionReadiness.alarmFingerprint(plan,settings.phoneVibration)
+        watchTestCompletedFingerprint = null
+        watchTestCompletedAt = 0L
         manualBurst = AlarmBurst(
             scheduler = BurstScheduler { delay, action ->
                 handler.postDelayed({
@@ -1678,6 +1687,7 @@ class MainActivity : Activity() {
             },
             canContinue = {
                 val allowed = !isFinishing && !isDestroyed && !MonitorService.isActive &&
+                    fingerprint == ProductionReadiness.alarmFingerprint(settings.alarmPlan,settings.phoneVibration) &&
                     AlertNotifier.canPostWatchAlert(this)
                 if (!allowed) {
                     testBurstStatus.text = "Test prekinut: proveri dozvole i status praćenja."
@@ -1691,7 +1701,12 @@ class MainActivity : Activity() {
                     testBurstStatus.text = if (step < plan.steps) {
                         "Test: poslato $step/${plan.steps} • sledeće za ${plan.intervalSeconds} s"
                     } else "Test završen: ${plan.steps} obaveštenja predato Androidu. Proveri vibracije na satu."
-                    if (step == plan.steps) testBurst.isEnabled = true
+                    if (step == plan.steps) {
+                        watchTestCompletedFingerprint=fingerprint
+                        watchTestCompletedAt=System.currentTimeMillis()
+                        testBurst.isEnabled = true
+                        refreshReadiness()
+                    }
                 } catch (e: Exception) {
                     testBurst.isEnabled = true
                     testBurstStatus.text = "Test prekinut: obaveštenje nije poslato."
@@ -1794,6 +1809,89 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshReadiness() {
+        val now=System.currentTimeMillis()
+        val fingerprint=ProductionReadiness.alarmFingerprint(settings.alarmPlan,settings.phoneVibration)
+        val mic=checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+        val nm=getSystemService(NotificationManager::class.java)
+        val pm=getSystemService(PowerManager::class.java)
+        val notificationPermission=notificationsEnabled() &&
+            (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
+        val selected=nm.getNotificationChannel(if(settings.phoneVibration) AlertNotifier.VIBRATE_CHANNEL else AlertNotifier.SILENT_CHANNEL)
+        val groupBlocked=if(Build.VERSION.SDK_INT>=28) selected?.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked }==true else false
+        val check=ProductionReadiness.Check(mic,notificationPermission,
+            selected!=null && selected.importance!=NotificationManager.IMPORTANCE_NONE && !groupBlocked,
+            pm.isIgnoringBatteryOptimizations(packageName),pm.isPowerSaveMode,
+            nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,settings.watchConfirmed(now))
+        val summary=findViewById<TextView>(R.id.setupStatus)
+        summary.text=when {
+            check.blocked -> "Potrebno podešavanje · mikrofon ili Android alarm nije spreman"
+            check.caution -> "Android alarm je dostupan · proveri bateriju, DND i sat"
+            else -> "Android provere uredne · test sata si ranije potvrdio"
+        }
+        summary.setTextColor(getColor(if(check.blocked) R.color.danger else if(check.caution) R.color.warning else R.color.primary))
+        findViewById<Button>(R.id.confirmWatchButton).isEnabled =
+            !MonitorService.isActive && !manualBurst.isRunning &&
+            ProductionReadiness.confirmationValid(now,watchTestCompletedAt,watchTestCompletedFingerprint,fingerprint) &&
+            now-watchTestCompletedAt <= 10*60*1000L
+        if (sectionStates[R.id.readinessPanel]==true) readinessStatus.text=evaluateReadiness()
+    }
+
+    private fun confirmWatchTest() {
+        val fingerprint=ProductionReadiness.alarmFingerprint(settings.alarmPlan,settings.phoneVibration)
+        val now=System.currentTimeMillis()
+        if (manualBurst.isRunning || MonitorService.isActive ||
+            !ProductionReadiness.confirmationValid(now,watchTestCompletedAt,watchTestCompletedFingerprint,fingerprint) ||
+            now-watchTestCompletedAt > 10*60*1000L) {
+            toast("Najpre završi novi test alarma."); return
+        }
+        AlertDialog.Builder(this).setTitle("Da li je sat vibrirao pri svakoj poruci?")
+            .setMessage("Potvrdi samo ono što si zaista osetio na satu. Ovo nije automatska potvrda isporuke.")
+            .setNegativeButton("Ne / nisam siguran") { _,_ ->
+                settings.clearWatchConfirmation(); refreshReadiness()
+            }.setPositiveButton("Da, svaka") { _,_ ->
+                if (fingerprint == ProductionReadiness.alarmFingerprint(settings.alarmPlan,settings.phoneVibration)) {
+                    settings.confirmWatch(System.currentTimeMillis(),fingerprint)
+                    watchTestCompletedFingerprint=null
+                }
+                refreshReadiness()
+            }.show()
+    }
+
+    private fun showSetupGuide() {
+        val items=arrayOf("1 · Dozvole za mikrofon i obaveštenja",
+            "2 · Baterija i rad u pozadini", "3 · Huawei Health i sat",
+            "4 · Test alarma i potvrda vibracije", "5 · Raspored i čuvanje snimaka")
+        AlertDialog.Builder(this).setTitle("Pripremi SnoreGuard za noć")
+            .setItems(items) { _, which ->
+                when(which) {
+                    0 -> {
+                        val permissions=mutableListOf<String>()
+                        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                            permissions.add(Manifest.permission.RECORD_AUDIO)
+                        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                        if(permissions.isEmpty()) findViewById<Button>(R.id.appSettingsButton).performClick()
+                        else requestPermissions(permissions.toTypedArray(),REQUEST_SETUP)
+                    }
+                    1 -> {
+                        sectionStates[R.id.readinessPanel]=false
+                        findViewById<Button>(R.id.readinessToggle).performClick()
+                        findViewById<Button>(R.id.batterySettingsButton).performClick()
+                    }
+                    2 -> AlertDialog.Builder(this).setTitle("Huawei Health / GT 2")
+                        .setMessage("U Huawei Health proveri vezu sa satom, pristup obaveštenjima i da je SnoreGuard uključen na listi aplikacija. Proveri DND na satu. Na Xiaomi/HyperOS proveri bateriju i rad u pozadini za obe aplikacije. SnoreGuard ne može pouzdano proveriti ova podešavanja.")
+                        .setPositiveButton("U redu",null).show()
+                    3 -> {
+                        if(sectionStates[R.id.testsPanel]!=true) findViewById<Button>(R.id.testsToggle).performClick()
+                        val panel=findViewById<android.view.View>(R.id.testsPanel)
+                        panel.post { panel.requestRectangleOnScreen(android.graphics.Rect(0,0,panel.width,1),true) }
+                    }
+                    4 -> selectTab(3)
+                }
+            }.setNegativeButton("Zatvori",null).show()
+    }
+
     private fun evaluateReadiness(): String {
         val lines = mutableListOf<String>()
         val microphoneOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
@@ -1841,6 +1939,8 @@ class MainActivity : Activity() {
             "ℹ Snimanje kratkih WAV isečaka je uključeno."
         } else "✓ Čuvanje zvuka je isključeno."
         lines += "ℹ Huawei Health: proveri vezu sa GT 2, dozvolu pristupa obaveštenjima i da je SnoreGuard na listi aplikacija za obaveštenja. Na satu proveri DND. Pokreni test i potvrdi vibraciju svake poruke."
+        lines += if (settings.watchConfirmed()) "✓ Ručno si potvrdio sve vibracije u prethodnih 7 dana za isti plan."
+            else "⚠ Nema sveže ručne potvrde testa za ovaj plan."
         lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja Huawei Health i HyperOS nije moguće pouzdano proveriti iz SnoreGuard-a."
         return lines.joinToString("\n")
     }
@@ -1872,6 +1972,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PERMISSIONS = 1001
         private const val REQUEST_SLEEP = 1002
+        private const val REQUEST_SETUP = 1003
         private const val REQUEST_EXPORT_CSV = 5001
         private const val REQUEST_BACKUP = 5002
         private const val REQUEST_RESTORE = 5003

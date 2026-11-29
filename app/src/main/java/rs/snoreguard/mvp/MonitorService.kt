@@ -23,7 +23,9 @@ class MonitorService : Service() {
     @Volatile private var recording = false
     @Volatile private var recorder: AudioRecord? = null
     private var worker: Thread? = null
-    private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile private var wakeLock: PowerManager.WakeLock? = null
+    private var lastLeaseRenewal = 0L
+    private var stallShown = false
     private lateinit var store: SessionStore
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastPositiveRealtime = -1L
@@ -51,6 +53,22 @@ class MonitorService : Service() {
             watchdog.check()?.let { incident ->
                 store.recordWatchdog(incident)
                 Log.w("SnoreGuard", "Worker stall: ${incident.phase} ${incident.elapsedMs} ms")
+            }
+            val stalled = watchdog.currentStall() != null
+            if (stalled != stallShown) {
+                stallShown = stalled
+                try {
+                    getSystemService(android.app.NotificationManager::class.java).notify(
+                        AlertNotifier.ONGOING_NOTIFICATION,
+                        AlertNotifier.monitorNotification(this@MonitorService,sessionTesting,
+                            if (stalled) "Praćenje zastalo — otvori SnoreGuard i proveri status." else null))
+                } catch (e: Exception) { Log.w("SnoreGuard","Cannot update monitor status",e) }
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (!stalled && recording && now-lastLeaseRenewal >= LEASE_RENEW_MS) {
+                try {
+                    wakeLock?.let { if (recording) { it.acquire(LEASE_MS); lastLeaseRenewal = now } }
+                } catch (e: Exception) { Log.w("SnoreGuard","Wake lease renewal failed",e) }
             }
             if (recording) mainHandler.postDelayed(this, 5_000L)
         }
@@ -123,6 +141,11 @@ class MonitorService : Service() {
             stopSelf()
             return
         }
+        if (!test && !AlertNotifier.canPostWatchAlert(this)) {
+            store.fail("Android obaveštenja ili kanal alarma nisu dozvoljeni.")
+            stopSelf()
+            return
+        }
         sessionTesting = test
         activeWindowStart = start
         activeWindowEnd = end
@@ -159,6 +182,8 @@ class MonitorService : Service() {
         isActive = true
         isTestSession = sessionTesting
         watchdog = NightWatchdog { SystemClock.elapsedRealtime() }
+        stallShown = false
+        lastLeaseRenewal = SystemClock.elapsedRealtime()
         mainHandler.removeCallbacks(watchTask)
         mainHandler.postDelayed(watchTask, 5_000L)
         worker = Thread({ recordLoop() }, "SnoreGuardAudio").apply { start() }
@@ -178,12 +203,16 @@ class MonitorService : Service() {
             // Keep the worker awake even while replaying reviewed clips during startup.
             val manager = getSystemService(PowerManager::class.java)
             wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SnoreGuard:NightAudio").apply {
-                acquire(11L * 60 * 60 * 1000)
+                setReferenceCounted(false)
+                acquire(LEASE_MS)
             }
             val detector = YamnetSnoreDetector(this)
             classifier = detector
             val profile = if (adaptiveEnabled) {
-                ReviewedClipProfile.load(clipStore, detector::classifyScores) { recording && allowedNow() }
+                ReviewedClipProfile.load(clipStore, { samples ->
+                    watchdog.progress(NightWatchdog.Phase.STARTUP)
+                    detector.classifyScores(samples)
+                }) { recording && allowedNow() }
             } else AdaptiveSnoreProfile(emptyList())
             profileSamples = profile.sampleCount
             if (!recording || !allowedNow()) return
@@ -201,8 +230,9 @@ class MonitorService : Service() {
                     .build())
                 .setBufferSizeInBytes(bytes)
                 .build()
-            check(audio.state == AudioRecord.STATE_INITIALIZED) { "Mikrofon nije inicijalizovan" }
             recorder = audio
+            check(audio.state == AudioRecord.STATE_INITIALIZED) { "Mikrofon nije inicijalizovan" }
+            if (!recording || !allowedNow()) return
 
             watchdog.progress(NightWatchdog.Phase.MICROPHONE)
             audio.startRecording()
@@ -320,8 +350,12 @@ class MonitorService : Service() {
             try { recorder?.release() } catch (_: Exception) { }
             recorder = null
             try { classifier?.close() } catch (_: Exception) { }
-            try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) { }
-            wakeLock = null
+            // Lease renewal and final release are serialized on the main thread.
+            mainHandler.post {
+                try { wakeLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) { }
+                wakeLock = null
+            }
+            try {
             store.update(engine, lastScore, modelActive = classifier != null,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
@@ -332,10 +366,17 @@ class MonitorService : Service() {
                 serviceDestroyed -> "Servis je neočekivano zaustavljen"
                 else -> finishReason
             })
-            isActive = false
-            isTestSession = false
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            } catch (e: Exception) {
+                Log.e("SnoreGuard","Cannot finalize session",e)
+                runCatching { store.fail("Završni upis sesije nije uspeo. Proveri istoriju.") }
+            } finally {
+                mainHandler.post {
+                    isActive = false
+                    isTestSession = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
         }
     }
 
@@ -361,6 +402,8 @@ class MonitorService : Service() {
         const val ACTION_STOP = "rs.snoreguard.mvp.STOP"
         const val ACTION_TEST = "rs.snoreguard.mvp.TEST"
         const val TEST_DURATION_MS = 90_000L
+        private const val LEASE_MS = 20L*60*1000
+        private const val LEASE_RENEW_MS = 5L*60*1000
         private const val SAMPLE_RATE = 16000
         private const val HOP_SAMPLES = 4_000
         private const val WINDOW_HOP_MS = 250L

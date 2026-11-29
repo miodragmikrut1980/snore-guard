@@ -73,12 +73,17 @@ jobs:
             tr '[:upper:]' '[:lower:]')"
           test -n "$actual" && test "$actual" = "$expected" ||
             { echo "Signing certificate does not match the expected long-lived certificate"; exit 1; }
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk > release-identity.txt
+          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | grep '^package:' >> release-identity.txt
+          sha256sum app/build/outputs/apk/release/app-release.apk >> release-identity.txt
           echo "Release APK signature and expected certificate verified."
       - name: Upload verified signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: SnoreGuard-v0.7.1-signed-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: SnoreGuard-signed-release-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            release-identity.txt
           if-no-files-found: error
           retention-days: 90
       - name: Remove temporary keystore

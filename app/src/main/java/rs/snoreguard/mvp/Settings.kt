@@ -40,6 +40,22 @@ class Settings(context: Context) {
                 .putBoolean("alarm_progressive", value.progressive).apply()
         }
 
+    var watchConfirmationAt: Long
+        get() = prefs.getLong("watch_confirmation_at",0L)
+        private set(value) { prefs.edit().putLong("watch_confirmation_at",value).apply() }
+    fun clearWatchConfirmation() {
+        prefs.edit().remove("watch_confirmation_at").remove("watch_confirmation_plan").apply()
+    }
+    fun confirmWatch(at: Long, fingerprint: String) {
+        require(at > 0)
+        prefs.edit().putLong("watch_confirmation_at",at)
+            .putString("watch_confirmation_plan",fingerprint).apply()
+    }
+    fun watchConfirmed(now: Long = System.currentTimeMillis()): Boolean =
+        ProductionReadiness.confirmationValid(now,watchConfirmationAt,
+            prefs.getString("watch_confirmation_plan",null),
+            ProductionReadiness.alarmFingerprint(alarmPlan,phoneVibration))
+
     var appearance: String
         get() = prefs.getString("appearance", "dark")?.takeIf { it in listOf("dark","light","system") } ?: "dark"
         set(value) { require(value in listOf("dark","light","system")); prefs.edit().putString("appearance",value).apply() }
