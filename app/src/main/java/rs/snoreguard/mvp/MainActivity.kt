@@ -80,6 +80,12 @@ class MainActivity : Activity() {
     private var trendDays = 7
     private var lastClipSignature = ""
     private var clipFilter = "all"
+    private var cachedHistoryRaw: String? = null
+    private var cachedHistoryRows: List<JSONObject> = emptyList()
+    private val tabScroll = IntArray(4)
+    private var navigationReady = false
+    private var scrollGeneration = 0
+    private var audioAnalysisBusy = false
     private val sectionStates = mutableMapOf<Int,Boolean>()
     @Volatile private var audioAnalysisGeneration = 0
     private var audioAnalysisDialog: AlertDialog? = null
@@ -108,6 +114,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, 3) ?: 0
         clipFilter = savedInstanceState?.getString("clipFilter") ?: "all"
+        savedInstanceState?.getIntArray("tabScroll")?.takeIf { it.size == 4 }?.copyInto(tabScroll)
         selectedNightStart = savedInstanceState?.getLong("selectedStart", 0)?.takeIf { it > 0 }
         selectedNightEnd = savedInstanceState?.getLong("selectedEnd", 0)?.takeIf { it > 0 }
         val root = findViewById<android.view.View>(R.id.appRoot)
@@ -316,7 +323,7 @@ class MainActivity : Activity() {
             findViewById<Button>(id).setOnClickListener { selectTab(i) }
         }
         findViewById<Button>(R.id.openMorningStats).setOnClickListener {
-            selectedNightStart = null; selectedNightEnd = null; selectTab(1)
+            selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
         findViewById<Button>(R.id.latestNightButton).setOnClickListener {
             selectedNightStart = null; selectedNightEnd = null; refresh()
@@ -336,6 +343,8 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("tab", currentTab)
         outState.putString("clipFilter",clipFilter)
+        tabScroll[currentTab] = findViewById<android.widget.ScrollView>(R.id.pageScroll).scrollY
+        outState.putIntArray("tabScroll",tabScroll.copyOf())
         sectionStates.forEach { (id, value) -> outState.putBoolean("section$id",value) }
         outState.putInt("trendDays", trendDays)
         selectedNightStart?.let { outState.putLong("selectedStart", it) }
@@ -366,6 +375,7 @@ class MainActivity : Activity() {
             findViewById<Button>(button).setOnClickListener {
                 sectionStates[panel] = sectionStates[panel] != true
                 update()
+                if (sectionStates[panel] == true) refresh()
             }
             update()
         }
@@ -402,9 +412,12 @@ class MainActivity : Activity() {
     }
 
     private fun selectTab(index: Int) {
-        if (index != 2) stopPlayback()
+        val scroll = findViewById<android.widget.ScrollView>(R.id.pageScroll)
+        if (navigationReady) tabScroll[currentTab] = scroll.scrollY
+        if (index != currentTab) { cancelAudioAnalysis(); stopPlayback() }
         if (index != 1) clearSleep()
         currentTab = index
+        navigationReady = true
         val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings)
         val tabs = listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings)
         pages.forEachIndexed { i, id -> findViewById<android.view.View>(id).visibility =
@@ -417,13 +430,19 @@ class MainActivity : Activity() {
                 contentDescription = text.toString() + if (i == index) ", izabrano" else ""
             }
         }
-        findViewById<android.widget.ScrollView>(R.id.pageScroll).scrollTo(0, 0)
+        val generation = ++scrollGeneration
         refresh()
+        scroll.post { if (generation == scrollGeneration) scroll.scrollTo(0,tabScroll[index]) }
     }
 
     private fun records(): List<JSONObject> {
-        val history = store.history()
-        return (0 until history.length()).mapNotNull { history.optJSONObject(it) }
+        val raw = store.historySnapshot()
+        if (raw != cachedHistoryRaw) {
+            val parsed = runCatching { org.json.JSONArray(raw) }.getOrElse { org.json.JSONArray() }
+            cachedHistoryRows = (0 until parsed.length()).mapNotNull { parsed.optJSONObject(it) }
+            cachedHistoryRaw = raw
+        }
+        return cachedHistoryRows
     }
 
     private fun pickNight() {
@@ -551,6 +570,7 @@ class MainActivity : Activity() {
 
     private fun executeAction(action: String) {
         if (action == "test" || action == "test_burst") {
+            if (fullBackupBusy || audioAnalysisBusy) { toast("Prvo završi obradu podataka."); return }
             if (MonitorService.isActive) { toast("Zaustavi praćenje pre testa alarma."); return }
             if (!AlertNotifier.canPostWatchAlert(this)) {
                 toast("Uključi SnoreGuard obaveštenja u Android podešavanjima.")
@@ -564,8 +584,8 @@ class MainActivity : Activity() {
                     toast("Test nije uspeo: ${ex.message}")
                 }
             } else if (!manualBurst.isRunning) {
-                testBurst.isEnabled = false
                 configureTestBurst()
+                testBurst.isEnabled = false
                 testBurstStatus.text = "Počinje test: ${settings.alarmPlan.steps} obaveštenja"
                 if (!manualBurst.start()) {
                     testBurst.isEnabled = true
@@ -576,6 +596,8 @@ class MainActivity : Activity() {
         }
         if (action == "start" || action == "snore_test") {
             cancelAudioAnalysis()
+            stopPlayback()
+            if (fullBackupBusy || audioAnalysisBusy) { toast("Prvo završi obradu podataka."); return }
             if (manualBurst.isRunning) { toast("Prvo završi test alarma."); return }
             val isTest = action == "snore_test"
             if (!isTest && !NightWindow.isNight(
@@ -678,10 +700,10 @@ class MainActivity : Activity() {
         }
         showStats(latest, active != null)
         showDiagnostics(latest, active != null)
-        showHistory()
-        showArchive(rows, selected)
+        if (currentTab == 1 && sectionStates[R.id.historyPanel] == true) showHistory(rows)
+        if (currentTab == 0 || currentTab == 1) showArchive(rows, selected)
         if (currentTab == 1) {
-            showCharts(selected)
+            if (sectionStates[R.id.hourlyPanel] == true || sectionStates[R.id.trendsPanel] == true) showCharts(selected, rows)
             showAdvancedAnalytics(selected, false)
             val key = selected?.let { it.optLong("start").toString() + ":" + it.optLong("end") }.orEmpty()
             if (key != sleepSelection || (Build.VERSION.SDK_INT >= 34 &&
@@ -691,6 +713,9 @@ class MainActivity : Activity() {
             }
         }
         if (currentTab == 2) showSavedClips()
+        test.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
+        testBurst.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
+        alertModeSpinner.isEnabled = !manualBurst.isRunning
         errors.text = store.error()
         errors.visibility = if (errors.text.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
     }
@@ -737,8 +762,9 @@ class MainActivity : Activity() {
             reliabilitySummary(item)
     }
 
-    private fun showCharts(latest: JSONObject?) {
+    private fun showCharts(latest: JSONObject?, history: List<JSONObject>) {
         val zone = java.time.ZoneId.systemDefault()
+        if (sectionStates[R.id.hourlyPanel] == true) {
         val start = latest?.optLong("start") ?: 0L
         val end = latest?.optLong("end") ?: 0L
         val hourly = latest?.optJSONObject("hourly")
@@ -763,8 +789,9 @@ class MainActivity : Activity() {
             else "Hrkanja i obaveštenja prikazani su odvojeno. Dodirni dugme Snimci za taj sat. " +
                 "Nula znači da nema zabeleženog događaja, ne nužno da je ceo sat analiziran. " +
                 "Snimci su dostupni samo za sačuvane isečke."
+        }
 
-        val history = records()
+        if (sectionStates[R.id.trendsPanel] != true) return
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
         val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}" } +
@@ -968,7 +995,7 @@ class MainActivity : Activity() {
         findViewById<StatsDashboardView>(R.id.statsDashboard).render(
             item?.optInt("episodes"), result, AlertResponseRecord.read(item), reviews)
         findViewById<Button>(R.id.doctorPdfButton).isEnabled =
-            !MonitorService.isActive && !fullBackupBusy && store.history().length() > 0
+            !MonitorService.isActive && !fullBackupBusy && records().isNotEmpty()
     }
 
     private fun createDocument(mime: String, title: String, requestCode: Int) {
@@ -1339,8 +1366,8 @@ class MainActivity : Activity() {
     }
 
     private fun analyseClip(clip: SnoreClip) {
-        if (MonitorService.isActive || fullBackupBusy) {
-            toast("Zaustavi praćenje ili backup pre AI analize snimka."); return
+        if (MonitorService.isActive || fullBackupBusy || audioAnalysisBusy || manualBurst.isRunning) {
+            toast("Zaustavi praćenje, test ili sačekaj završetak prethodne obrade."); return
         }
         val file = clipStore.fileFor(clip.filename) ?: run { toast("Snimak nije dostupan."); return }
         stopPlayback()
@@ -1356,8 +1383,10 @@ class MainActivity : Activity() {
             if (audioAnalysisDialog === dialog) audioAnalysisDialog = null
         }
         dialog.show()
+        audioAnalysisBusy = true
         Thread({
             val result = runCatching {
+                check(generation == audioAnalysisGeneration)
                 val samples = ClipAudioAnalysis.readWav(file)
                 YamnetSnoreDetector(applicationContext).use { model ->
                     ClipAudioAnalysis.analyse(samples,threshold,model::classifyScores) {
@@ -1366,7 +1395,11 @@ class MainActivity : Activity() {
                 }
             }
             handler.post {
-                if (generation != audioAnalysisGeneration || isFinishing || isDestroyed || MonitorService.isActive) return@post
+                audioAnalysisBusy = false
+                if (generation != audioAnalysisGeneration || isFinishing || isDestroyed || MonitorService.isActive) {
+                    if (audioAnalysisDialog === dialog) dialog.dismiss()
+                    return@post
+                }
                 dialog.dismiss()
                 result.onSuccess { showAudioAnalysis(clip,it) }
                     .onFailure { toast("Analiza nije uspela: " + (it.message ?: "greška")) }
@@ -1438,8 +1471,8 @@ class MainActivity : Activity() {
     }
 
     private fun playClip(clip: SnoreClip) {
-        if (MonitorService.isActive) {
-            toast("Zaustavi praćenje pre preslušavanja da zvuk ne utiče na detekciju.")
+        if (MonitorService.isActive || fullBackupBusy || audioAnalysisBusy || manualBurst.isRunning) {
+            toast("Zaustavi praćenje, test ili obradu pre preslušavanja.")
             return
         }
         val file = clipStore.fileFor(clip.filename)
@@ -1503,15 +1536,13 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    private fun showHistory() {
-        val records = store.history()
-        if (records.length() == 0) {
+    private fun showHistory(records: List<JSONObject>) {
+        if (records.isEmpty()) {
             history.text = "Još nema sačuvanih noći."
             return
         }
         val rows = ArrayList<String>()
-        for (index in 0 until minOf(7, records.length())) {
-            val item = records.optJSONObject(index) ?: continue
+        for (item in records.take(7)) {
             val date = dateFormat.format(Date(item.optLong("start")))
             val mins = (item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 60_000L).toInt()
             val episodeUnit = if (item.optString("detectorVersion") == "breaths_v1") "hrkaja" else "ep."
@@ -1715,6 +1746,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (::manualBurst.isInitialized) manualBurst.cancel()
+        cancelAudioAnalysis()
+        stopPlayback()
+        handler.removeCallbacks(updater)
         super.onDestroy()
     }
 

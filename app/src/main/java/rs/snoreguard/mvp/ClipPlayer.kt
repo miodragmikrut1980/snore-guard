@@ -24,13 +24,14 @@ class ClipPlayer(private val activity: Activity, file: File, label: String = "",
     private val play = Button(activity)
     private var dragging = false
     private var closed = false
+    private var completed = false
     private val tick = object : Runnable {
         override fun run() {
             val m = media ?: return
             if (closed) return
             try {
-                if (!dragging) updatePosition(m.currentPosition, m.duration)
-                play.text = if (m.isPlaying) "Pauza" else "Pusti"
+                if (!dragging) updatePosition(if (completed) m.duration else m.currentPosition, m.duration)
+                play.text = if (m.isPlaying) "Pauza" else if (completed) "Pusti ponovo" else "Pusti"
                 handler.postDelayed(this, 120)
             } catch (_: Exception) { close() }
         }
@@ -49,7 +50,7 @@ class ClipPlayer(private val activity: Activity, file: File, label: String = "",
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) { dragging = true }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
-                    try { m.seekTo(seek.progress) } catch (_: Exception) { close() }
+                    try { completed = false; m.seekTo(seek.progress) } catch (_: Exception) { close() }
                     dragging = false
                 }
             })
@@ -57,12 +58,13 @@ class ClipPlayer(private val activity: Activity, file: File, label: String = "",
             play.setOnClickListener {
                 try {
                     if (m.isPlaying) m.pause() else {
-                        if (m.currentPosition >= m.duration - 50) m.seekTo(0)
+                        if (completed || m.currentPosition >= m.duration - 50) m.seekTo(0)
+                        completed = false
                         m.start()
                     }
                 } catch (_: Exception) { close() }
             }
-            m.setOnCompletionListener { if (!closed) { updatePosition(m.duration, m.duration); play.text = "Pusti ponovo" } }
+            m.setOnCompletionListener { if (!closed) { completed = true; updatePosition(m.duration, m.duration); play.text = "Pusti ponovo" } }
             m.setOnErrorListener { _, _, _ -> close(); true }
             val pad = (16 * activity.resources.displayMetrics.density).toInt()
             val panel = LinearLayout(activity).apply {
@@ -84,8 +86,9 @@ class ClipPlayer(private val activity: Activity, file: File, label: String = "",
                     },LinearLayout.LayoutParams(-1,-2).apply { topMargin=pad/2 })
                 }
             }
+            val scroll = android.widget.ScrollView(activity).apply { addView(panel) }
             dialog = AlertDialog.Builder(activity).setTitle("Preslušavanje WAV snimka")
-                .setView(panel).setNegativeButton("Zatvori", null).create()
+                .setView(scroll).setNegativeButton("Zatvori", null).create()
             dialog?.setOnDismissListener { close() }
             dialog?.show()
             handler.post(tick)

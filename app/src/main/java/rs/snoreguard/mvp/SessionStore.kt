@@ -228,6 +228,7 @@ class SessionStore(context: Context) {
 
     fun active(): JSONObject? = synchronized(lock) { activeOrNull()?.let { JSONObject(it.toString()) } }
     fun history(): JSONArray = synchronized(lock) { safeArray(prefs.getString("history", "[]")) }
+    fun historySnapshot(): String = synchronized(lock) { prefs.getString("history", "[]") ?: "[]" }
     fun error(): String = synchronized(lock) { prefs.getString("error", "") ?: "" }
 
     /**

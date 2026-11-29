@@ -422,19 +422,19 @@
     </ScrollView>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:background="@color/card" android:padding="6dp">
-        <Button android:id="@+id/tabMonitor" android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+        <Button android:id="@+id/tabMonitor" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:padding="2dp"
             android:text="Praćenje" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-        <Button android:id="@+id/tabStats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+        <Button android:id="@+id/tabStats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:padding="2dp"
             android:text="Statistika" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-        <Button android:id="@+id/tabClips" android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+        <Button android:id="@+id/tabClips" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:padding="2dp"
             android:text="Snimci" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-        <Button android:id="@+id/tabSettings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="56dp"
+        <Button android:id="@+id/tabSettings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:padding="2dp"
             android:text="Opcije" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />

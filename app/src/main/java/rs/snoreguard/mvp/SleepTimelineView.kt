@@ -39,22 +39,22 @@ class SleepTimelineView @JvmOverloads constructor(context: Context, attrs: Attri
         paint.textSize = 10*d
         kinds.forEachIndexed { index, kind ->
             val y = (16 + index*22)*d
-            paint.color = 0xffcbd5e1.toInt(); canvas.drawText(kind.label, 0f, y+3*d, paint)
-            paint.color = 0xff334155.toInt(); canvas.drawLine(left,y,right,y,paint)
+            paint.color = context.getColor(R.color.text_secondary); canvas.drawText(kind.label, 0f, y+3*d, paint)
+            paint.color = context.getColor(R.color.card_outline); canvas.drawLine(left,y,right,y,paint)
             paint.color = colors[index]
             n.stages.filter { it.kind == kind && it.start >= n.start && it.end <= n.end && it.end > it.start }
                 .forEach { canvas.drawRect(x(it.start),y-5*d,x(it.end),y+5*d,paint) }
         }
-        val lanes = listOf(Triple("Hrkanje", snores, 0xfff59e0b.toInt()), Triple("Obav.", alerts, 0xfff87171.toInt()))
+        val lanes = listOf(Triple("Hrkanje", snores, context.getColor(R.color.warning)), Triple("Obav.", alerts, context.getColor(R.color.danger)))
         lanes.forEachIndexed { i, lane ->
             val y = (153+i*22)*d
-            paint.color = 0xffcbd5e1.toInt(); canvas.drawText(lane.first,0f,y+3*d,paint)
-            paint.color = 0xff334155.toInt(); canvas.drawLine(left,y,right,y,paint)
+            paint.color = context.getColor(R.color.text_secondary); canvas.drawText(lane.first,0f,y+3*d,paint)
+            paint.color = context.getColor(R.color.card_outline); canvas.drawLine(left,y,right,y,paint)
             paint.color = lane.third
             lane.second.forEach { canvas.drawLine(x(it),y-7*d,x(it),y+7*d,paint) }
         }
         val fmt = SimpleDateFormat("HH:mm", Locale.ROOT)
-        paint.color = 0xffcbd5e1.toInt()
+        paint.color = context.getColor(R.color.text_secondary)
         canvas.drawText(fmt.format(Date(from)),left,201*d,paint)
         val label = fmt.format(Date(to)); canvas.drawText(label,right-paint.measureText(label),201*d,paint)
     }

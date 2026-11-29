@@ -70,7 +70,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
                 orientation = VERTICAL; background = surface()
                 setPadding(dp(12),dp(12),dp(12),dp(12))
             }
-            row.addView(tile,LayoutParams(0,LayoutParams.MATCH_PARENT,1f).apply { if (i == 1) leftMargin = dp(8) })
+            row.addView(tile,LayoutParams(0,LayoutParams.WRAP_CONTENT,1f).apply { if (i == 1) leftMargin = dp(8) })
             addText(tile,v.first,24f,main,true)
             addText(tile,v.second,12f,muted,top=4)
         }

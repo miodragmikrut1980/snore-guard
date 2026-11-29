@@ -1,3 +1,11 @@
+## v0.11.1 — Stability and UI polish
+
+- Preserve per-tab scroll and expanded sections on recreation; restore the selected clip filter.
+- Cache parsed completed history, skip hidden hourly/trend/history panels until expanded.
+- Repair manual-test button state and prevent test/playback/analysis overlap; cancel stale audio analysis results and restore replay label.
+- Theme-aware sleep timeline labels, flexible metric tiles and scrollable audio player.
+- Add Android instrumentation smoke tests for tab navigation, expansion/recreation and explicit light/dark themes, plus separate emulator CI workflow.
+
 ## v0.11.0 — Premium UI refresh
 
 - Compact home overview with four latest-night metric tiles and collapsed technical/test sections.

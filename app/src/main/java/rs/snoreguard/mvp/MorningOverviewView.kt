@@ -24,9 +24,10 @@ class MorningOverviewView @JvmOverloads constructor(context: Context, attrs: Att
                     setBackgroundResource(R.drawable.bg_card)
                     setPadding(dp(12),dp(13),dp(12),dp(13))
                 }
-                row.addView(tile,LayoutParams(0,-1,1f).apply { if (i>0) marginStart=dp(8) })
+                row.addView(tile,LayoutParams(0,-2,1f).apply { if (i>0) marginStart=dp(8) })
                 tile.addView(TextView(context).apply {
                     text = entry.first; textSize=26f; setTypeface(typeface,Typeface.BOLD)
+                    maxLines=2
                     setTextColor(context.getColor(R.color.text_primary))
                 })
                 tile.addView(TextView(context).apply {
