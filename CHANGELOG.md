@@ -1,3 +1,10 @@
+## v0.13.0 — Personal AI
+
+- Conservative conflict veto: a single highly similar opposite label can block threshold changes. Exclude identical reviewed pre-roll duplicates from calibration.
+- Local Personal AI evaluation in Audio Library: leave-one-night-out validation on representative pre-alarm windows, with baseline vs personal confusion metrics, corrected/new errors and small-sample warnings.
+- No automatic settings change or claim of continuous-night accuracy. Existing backup and audio format unchanged.
+- Unit tests cover opposing labels, held-out nights, comparable counts and newly introduced errors.
+
 ## v0.12.0 — Sleep Insights
 
 - Compare saved snore and notification markers by Health Connect phase within the common monitoring/sleep interval; unknown gaps and incomplete markers are explicit.

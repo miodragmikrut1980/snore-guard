@@ -384,7 +384,7 @@ class MainActivity : Activity() {
         val titles = arrayOf("Tamna","Svetla","Prati sistem")
         appearanceButton.text = "Tema · " + titles[themes.indexOf(settings.appearance).coerceAtLeast(0)]
         appearanceButton.setOnClickListener {
-            if (fullBackupBusy || MonitorService.isActive || (::manualBurst.isInitialized && manualBurst.isRunning)) {
+            if (fullBackupBusy || audioAnalysisBusy || MonitorService.isActive || (::manualBurst.isInitialized && manualBurst.isRunning)) {
                 toast("Zaustavi praćenje, test ili backup pre promene teme."); return@setOnClickListener
             }
             AlertDialog.Builder(this).setTitle("Izgled aplikacije")
@@ -1267,7 +1267,7 @@ class MainActivity : Activity() {
         val negatives = clips.count { it.label == ClipLabel.FALSE_ALARM }
         clipList.addView(TextView(this).apply {
             text = "Adaptivno prepoznavanje (eksperimentalno)\nHrkanje: $positives • Lažni alarmi: $negatives\n" +
-                "Potrebna su najmanje 2 slična ocenjena snimka. Izmene važe od sledećeg pokretanja."
+                "Potrebna su najmanje 2 slična ocenjena snimka; sličan snimak sa suprotnom ocenom sprečava izmenu. Izmene važe od sledećeg pokretanja."
             setTextColor(getColor(R.color.text_primary))
         })
         clipList.addView(Button(this).apply {
@@ -1278,6 +1278,13 @@ class MainActivity : Activity() {
                 lastClipSignature = ""
                 showSavedClips()
             }
+        })
+        clipList.addView(Button(this).apply {
+            isAllCaps = false
+            text = "Proveri Personal AI"
+            setTextColor(getColor(R.color.button_text))
+            setBackgroundResource(R.drawable.bg_primary)
+            setOnClickListener { evaluatePersonalAi() }
         })
         clipList.addView(Button(this).apply {
             isAllCaps = false
@@ -1387,6 +1394,90 @@ class MainActivity : Activity() {
         audioAnalysisGeneration++
         audioAnalysisDialog?.dismiss()
         audioAnalysisDialog = null
+    }
+
+    private fun evaluatePersonalAi() {
+        if (MonitorService.isActive || fullBackupBusy || audioAnalysisBusy || manualBurst.isRunning) {
+            toast("Zaustavi praćenje, test ili sačekaj prethodnu obradu."); return
+        }
+        stopPlayback()
+        cancelAudioAnalysis()
+        val generation = audioAnalysisGeneration
+        val threshold = settings.sensitivity.modelThreshold
+        val dialog = AlertDialog.Builder(this).setTitle("Provera Personal AI")
+            .setMessage("Lokalno proveravam ocenjene snimke. Odvajam cele noći od učenja…")
+            .setNegativeButton("Otkaži",null).create()
+        audioAnalysisDialog=dialog
+        dialog.setOnDismissListener {
+            if (audioAnalysisGeneration == generation) audioAnalysisGeneration++
+            if (audioAnalysisDialog === dialog) audioAnalysisDialog=null
+        }
+        dialog.show()
+        audioAnalysisBusy=true
+        Thread({
+            val result=runCatching {
+                YamnetSnoreDetector(applicationContext).use { model ->
+                    val data=ReviewedClipProfile.collect(clipStore,model::classifyScores) {
+                        generation == audioAnalysisGeneration && !MonitorService.isActive
+                    }
+                    check(generation == audioAnalysisGeneration)
+                    data to PersonalAiEvaluation.evaluate(data.samples,threshold)
+                }
+            }
+            handler.post {
+                audioAnalysisBusy=false
+                if (generation != audioAnalysisGeneration || isFinishing || isDestroyed || MonitorService.isActive) {
+                    if (audioAnalysisDialog === dialog) dialog.dismiss()
+                    return@post
+                }
+                dialog.dismiss()
+                result.onSuccess { (data,score) -> showPersonalAi(data,score) }
+                    .onFailure { toast("Provera nije uspela: " + (it.message ?: "greška")) }
+            }
+        },"SnoreGuardPersonalAi").start()
+    }
+
+    private fun showPersonalAi(data: ReviewedClipProfile.Dataset,r: PersonalAiEvaluation.Result) {
+        val panel=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            val pad=(16*resources.displayMetrics.density).toInt()
+            setPadding(pad,pad,pad,pad)
+        }
+        fun line(value: String) {
+            panel.addView(TextView(this).apply {
+                text=value; textSize=14f; setTextColor(getColor(R.color.text_primary))
+                setPadding(0,0,0,(8*resources.displayMetrics.density).toInt())
+            })
+        }
+        fun percent(v: Double?)=v?.let { NightReport.decimal(it)+"%" } ?: "—"
+        line("Izabrano: ${data.selected} · upotrebljivo: ${data.samples.size}\n" +
+            "Duplikati: ${data.duplicates} · nečitljivi ili bez upotrebljivog skora: ${data.unreadable}")
+        line("Provereno: ${r.baseline.total} snimaka iz ${r.evaluatedNights}/${r.totalNights} noći · izostavljeno: ${r.excluded}.")
+        if (r.baseline.total == 0) {
+            line("Još nema dovoljno raznovrsnih ocena. Za svaku testiranu noć potrebna su najmanje 2 hrkanja i 2 lažna alarma iz drugih noći.")
+        } else {
+            panel.addView(MorningOverviewView(this).apply {
+                render(listOf(percent(r.baseline.accuracy) to "Osnovni AI",
+                    percent(r.personalized.accuracy) to "Personal AI",
+                    r.corrected.toString() to "Ispravljene greške",
+                    r.worsened.toString() to "Nove greške"))
+            })
+            line("\nLažno pozitivni: ${r.baseline.fp} → ${r.personalized.fp}\n" +
+                "Propuštena potvrđena hrkanja: ${r.baseline.fn} → ${r.personalized.fn}\n" +
+                "Prepoznata potvrđena: ${percent(r.baseline.sensitivity)} → ${percent(r.personalized.sensitivity)}\n" +
+                "Ispravno odbačeni lažni: ${percent(r.baseline.specificity)} → ${percent(r.personalized.specificity)}")
+            line(when {
+                r.worsened > 0 -> "Oprez: personalizacija je napravila nove greške na ovim snimcima."
+                r.corrected > 0 -> "Na ovom uzorku je ispravila greške bez novih grešaka."
+                else -> "Na ovom uzorku nema promene."
+            })
+            if (r.baseline.total < 20 || r.evaluatedNights < 3) line("Mali uzorak: rezultat nije dovoljan za pouzdan zaključak.")
+        }
+        line("Provera koristi jedan reprezentativni pre-alarmni AI prozor po snimku, a ne ceo tok noći. Noći su grupisane po lokalnom podnevu; ocene su tvoje, a ne medicinska potvrda. Ne meri koliko je stvarnih alarma sprečeno. Podešavanja se ne menjaju automatski.")
+        val scroll=android.widget.ScrollView(this).apply { addView(panel) }
+        audioAnalysisDialog=AlertDialog.Builder(this).setTitle("Personal AI · rezultat")
+            .setView(scroll).setNegativeButton("Zatvori",null).create()
+        audioAnalysisDialog?.show()
     }
 
     private fun analyseClip(clip: SnoreClip) {

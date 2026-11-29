@@ -12,18 +12,20 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
 
     fun threshold(scores: FloatArray, baseline: Float): Float {
         if (examples.size < 2 || scores.isEmpty() || scores.any { !it.isFinite() }) return baseline
-        val positive = secondMatch(scores, true)
-        val negative = secondMatch(scores, false)
+        val positive = matches(scores, true)
+        val negative = matches(scores, false)
+        // A single strongly similar opposite-labelled clip is enough to
+        // veto adaptation; two supporting clips are still required.
         return when {
-            negative >= 0.92 && negative - positive >= 0.08 ->
+            negative.second >= 0.92 && negative.second - positive.first >= 0.08 ->
                 (baseline + 0.12f).coerceAtMost(1f)
-            positive >= 0.92 && positive - negative >= 0.08 ->
-                (baseline - 0.04f).coerceAtLeast(0.05f)
+            positive.second >= 0.92 && positive.second - negative.first >= 0.08 ->
+                (baseline - 0.04f).coerceAtLeast(minOf(baseline,0.05f))
             else -> baseline
         }
     }
 
-    private fun secondMatch(scores: FloatArray, isSnore: Boolean): Double {
+    private fun matches(scores: FloatArray, isSnore: Boolean): Pair<Double,Double> {
         var first = 0.0
         var second = 0.0
         for (example in examples) {
@@ -32,7 +34,7 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
             if (score >= first) { second = first; first = score }
             else if (score > second) second = score
         }
-        return second
+        return first to second
     }
 
     private fun similarity(a: FloatArray, b: FloatArray): Double {
