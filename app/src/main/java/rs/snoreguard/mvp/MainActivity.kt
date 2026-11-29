@@ -127,6 +127,34 @@ class MainActivity : Activity() {
             insets
         }
         root.requestApplyInsets()
+        // Quiet night-sky backdrop, drawn behind native controls in dark mode only.
+        if ((resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+            root.background = object : android.graphics.drawable.Drawable() {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                override fun draw(canvas: android.graphics.Canvas) {
+                    val w = bounds.width().toFloat()
+                    val h = bounds.height().toFloat()
+                    if (w <= 0f || h <= 0f) return
+                    paint.shader = android.graphics.LinearGradient(0f, 0f, w, h,
+                        intArrayOf(0xFF100D2D.toInt(), 0xFF151238.toInt(), 0xFF17294A.toInt()),
+                        null, android.graphics.Shader.TileMode.CLAMP)
+                    canvas.drawRect(bounds, paint)
+                    paint.shader = null
+                    for (i in 0 until 32) {
+                        val x = ((i * 137 + 19) % 997) / 997f * w
+                        val y = ((i * 211 + 43) % 991) / 991f * h
+                        paint.color = if (i % 5 == 0) 0x45C9C2FF else 0x20C9C2FF
+                        canvas.drawCircle(x, y, if (i % 5 == 0) 2f else 1f, paint)
+                    }
+                }
+                override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+                override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+                @Suppress("DEPRECATION")
+                override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+            }
+        }
+
         // Show the version installed on THIS phone, never a manually hard-coded label.
         val installedPackage = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = installedPackage.versionName ?: "?"
