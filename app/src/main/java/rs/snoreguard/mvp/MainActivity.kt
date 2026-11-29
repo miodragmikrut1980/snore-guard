@@ -79,6 +79,8 @@ class MainActivity : Activity() {
     private var lastHistorySignature = ""
     private var trendDays = 7
     private var lastClipSignature = ""
+    private var clipFilter = "all"
+    private val sectionStates = mutableMapOf<Int,Boolean>()
     @Volatile private var audioAnalysisGeneration = 0
     private var audioAnalysisDialog: AlertDialog? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -91,10 +93,21 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        val preference = Settings(newBase).appearance
+        if (preference == "system") { super.attachBaseContext(newBase); return }
+        val configuration = android.content.res.Configuration(newBase.resources.configuration)
+        val night = if (preference == "dark") android.content.res.Configuration.UI_MODE_NIGHT_YES
+            else android.content.res.Configuration.UI_MODE_NIGHT_NO
+        configuration.uiMode = (configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, 3) ?: 0
+        clipFilter = savedInstanceState?.getString("clipFilter") ?: "all"
         selectedNightStart = savedInstanceState?.getLong("selectedStart", 0)?.takeIf { it > 0 }
         selectedNightEnd = savedInstanceState?.getLong("selectedEnd", 0)?.takeIf { it > 0 }
         val root = findViewById<android.view.View>(R.id.appRoot)
@@ -316,15 +329,76 @@ class MainActivity : Activity() {
                 startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
             } catch (_: Exception) { toast("Otvori Health Connect u sistemskim podešavanjima.") }
         }
+        setupPremiumControls(savedInstanceState)
         selectTab(currentTab)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("tab", currentTab)
+        outState.putString("clipFilter",clipFilter)
+        sectionStates.forEach { (id, value) -> outState.putBoolean("section$id",value) }
         outState.putInt("trendDays", trendDays)
         selectedNightStart?.let { outState.putLong("selectedStart", it) }
         selectedNightEnd?.let { outState.putLong("selectedEnd", it) }
         super.onSaveInstanceState(outState)
+    }
+
+    private fun setupPremiumControls(saved: Bundle?) {
+        val sections = listOf(
+            Triple(R.id.testsToggle,R.id.testsPanel,"Testovi alarma i mikrofona"),
+            Triple(R.id.diagnosticsToggle,R.id.diagnosticsPanel,"Tehnička dijagnostika"),
+            Triple(R.id.readinessToggle,R.id.readinessPanel,"Provera pre spavanja"),
+            Triple(R.id.sleepToggle,R.id.sleepPanel,"Faze sna · Health Connect"),
+            Triple(R.id.hourlyToggle,R.id.hourlyPanel,"Hrkanje po satima"),
+            Triple(R.id.trendsToggle,R.id.trendsPanel,"Trendovi 7 / 30 dana"),
+            Triple(R.id.historyToggle,R.id.historyPanel,"Istorija sesija"),
+            Triple(R.id.reliabilityToggle,R.id.reliabilityPanel,"Pouzdanost izabrane noći"),
+            Triple(R.id.clipToolsToggle,R.id.clipToolsPanel,"Izvoz i brisanje snimaka")
+        )
+        sections.forEach { (button,panel,title) ->
+            sectionStates[panel] = saved?.getBoolean("section$panel",false) ?: false
+            fun update() {
+                val expanded = sectionStates[panel] == true
+                findViewById<android.view.View>(panel).visibility =
+                    if (expanded) android.view.View.VISIBLE else android.view.View.GONE
+                findViewById<Button>(button).text = title + if (expanded) "  −" else "  +"
+            }
+            findViewById<Button>(button).setOnClickListener {
+                sectionStates[panel] = sectionStates[panel] != true
+                update()
+            }
+            update()
+        }
+        val appearanceButton = findViewById<Button>(R.id.appearanceButton)
+        val themes = listOf("dark","light","system")
+        val titles = arrayOf("Tamna","Svetla","Prati sistem")
+        appearanceButton.text = "Tema · " + titles[themes.indexOf(settings.appearance).coerceAtLeast(0)]
+        appearanceButton.setOnClickListener {
+            if (fullBackupBusy || MonitorService.isActive || (::manualBurst.isInitialized && manualBurst.isRunning)) {
+                toast("Zaustavi praćenje, test ili backup pre promene teme."); return@setOnClickListener
+            }
+            AlertDialog.Builder(this).setTitle("Izgled aplikacije")
+                .setSingleChoiceItems(titles,themes.indexOf(settings.appearance)) { dialog, which ->
+                    dialog.dismiss()
+                    if (settings.appearance != themes[which]) {
+                        settings.appearance = themes[which]
+                        recreate()
+                    }
+                }.setNegativeButton("Otkaži",null).show()
+        }
+        val filter = findViewById<Spinner>(R.id.clipFilter)
+        val values = listOf("all","unreviewed","snore","false","uncertain")
+        filter.adapter = ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,
+            listOf("Svi snimci","Neocenjeni","Hrkanje","Lažni alarmi","Nejasni"))
+        filter.setSelection(values.indexOf(clipFilter).coerceAtLeast(0))
+        filter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                clipFilter = values[position]
+                lastClipSignature = ""
+                if (currentTab == 2) showSavedClips()
+            }
+        }
     }
 
     private fun selectTab(index: Int) {
@@ -435,9 +509,25 @@ class MainActivity : Activity() {
     }
 
     private fun showArchive(rows: List<JSONObject>, item: JSONObject?) {
-        findViewById<TextView>(R.id.morningSummary).text = "POSLEDNJA ZAVRŠENA SESIJA\n\n" + sessionSummary(rows.firstOrNull())
+        val latest = rows.firstOrNull()
+        val metrics = latest?.let { NightReport.metrics(it) }
+        val response = latest?.let { AlertResponseRecord.read(it) }
+        findViewById<TextView>(R.id.morningSummary).text = latest?.let {
+            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end")))
+        } ?: "Još nema završene sesije."
+        findViewById<MorningOverviewView>(R.id.morningOverview).render(listOf(
+            (latest?.optInt("episodes")?.toString() ?: "—") to
+                (if (latest?.optString("detectorVersion") == "breaths_v1") "Detektovani hrkaji" else "Detektovani događaji"),
+            (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
+            (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje nakon alarma",
+            (metrics?.coverage?.let { NightReport.decimal(it*100) + "%" } ?: "—") to "Pokrivenost analize"
+        ))
         findViewById<Button>(R.id.openMorningStats).isEnabled = rows.isNotEmpty()
-        findViewById<TextView>(R.id.selectedNightSummary).text = sessionSummary(item)
+        findViewById<TextView>(R.id.selectedNightSummary).text = item?.let {
+            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
+                "\n" + alarmPlanLabel(it)
+        } ?: "Izaberi završenu sesiju."
+        findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
     }
 
     private fun requirePermissionsThen(action: String) {
@@ -535,6 +625,11 @@ class MainActivity : Activity() {
     private fun refresh() {
         val running = MonitorService.isActive
         val testing = running && MonitorService.isTestSession
+        if (testing || (::manualBurst.isInitialized && manualBurst.isRunning)) {
+            sectionStates[R.id.testsPanel] = true
+            findViewById<android.view.View>(R.id.testsPanel).visibility = android.view.View.VISIBLE
+            findViewById<Button>(R.id.testsToggle).text = "Testovi alarma i mikrofona  −"
+        }
         startStop.text = if (running) "Zaustavi praćenje" else "Pokreni praćenje"
         startStop.isEnabled = !fullBackupBusy
         findViewById<Button>(R.id.fullExportButton).isEnabled =
@@ -597,6 +692,7 @@ class MainActivity : Activity() {
         }
         if (currentTab == 2) showSavedClips()
         errors.text = store.error()
+        errors.visibility = if (errors.text.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
     }
 
     private fun showStats(item: JSONObject?, active: Boolean) {
@@ -1112,7 +1208,7 @@ class MainActivity : Activity() {
             "Sačuvano: ${clips.size} WAV snimaka • ocenjeno: $reviewed. " +
                 "Dodirni snimak za slušanje, ocenu ili belešku."
         }
-        val signature = settings.adaptiveDetection.toString() + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
+        val signature = settings.adaptiveDetection.toString() + "|" + clipFilter + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
         clipList.removeAllViews()
@@ -1152,25 +1248,52 @@ class MainActivity : Activity() {
             setTextColor(getColor(R.color.text_primary))
         })
         val format = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.forLanguageTag("sr-RS"))
-        for (clip in clips.take(40)) {
-            val button = Button(this).apply {
-                text = format.format(Date(clip.recordedAt)) + "  •  " +
-                    (clip.durationMs / 1000) + " s • " + clip.label.display +
+        val filtered = clips.filter { clip ->
+            when (clipFilter) {
+                "unreviewed" -> clip.label == ClipLabel.UNREVIEWED
+                "snore" -> clip.label == ClipLabel.SNORE
+                "false" -> clip.label == ClipLabel.FALSE_ALARM
+                "uncertain" -> clip.label == ClipLabel.UNCERTAIN
+                else -> true
+            }
+        }
+        if (filtered.isEmpty()) clipList.addView(TextView(this).apply {
+            text = "Nema snimaka za izabrani filter."
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        for (clip in filtered.take(40)) {
+            val dp = (resources.displayMetrics.density * 12).toInt()
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp,dp,dp,dp)
+                setBackgroundResource(R.drawable.bg_card)
+            }
+            clipList.addView(tile,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp })
+            tile.addView(TextView(this).apply {
+                text = format.format(Date(clip.recordedAt))
+                textSize=16f; setTypeface(typeface,android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.text_primary))
+            })
+            tile.addView(TextView(this).apply {
+                text = "${clip.durationMs/1000} s · ${clip.label.display}" +
                     (if (clip.label == ClipLabel.FALSE_ALARM) " · " + clip.falseSource.display else "") +
-                    (if (clip.note.isBlank()) "" else " • Beleška: " + clip.note.take(45))
-                isAllCaps = false
-                setTextColor(getColor(R.color.text_primary))
-                setOnClickListener { chooseClipAction(clip) }
+                    (if (clip.note.isBlank()) "" else "\n" + clip.note)
+                textSize=13f
+                setTextColor(getColor(R.color.text_secondary))
+            })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            tile.addView(actions,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp/2 })
+            fun action(title: String, primary: Boolean, click: () -> Unit) {
+                val b = Button(this).apply {
+                    text=title; isAllCaps=false; textSize=13f; minWidth=0; minimumWidth=0
+                    setTextColor(getColor(if (primary) R.color.button_text else R.color.text_primary))
+                    setBackgroundResource(if (primary) R.drawable.bg_primary else R.drawable.bg_secondary)
+                    setOnClickListener { click() }
+                }
+                actions.addView(b,LinearLayout.LayoutParams(0,-2,1f).apply { if (!primary) marginStart=dp/2 })
             }
-            val play = Button(this).apply {
-                text = "▶ Pusti snimak"
-                isAllCaps = false
-                setTextColor(getColor(R.color.text_primary))
-                setBackgroundResource(R.drawable.bg_secondary)
-                setOnClickListener { playClip(clip) }
-            }
-            clipList.addView(button)
-            clipList.addView(play)
+            action("Pusti",true) { playClip(clip) }
+            action("Opcije",false) { chooseClipAction(clip) }
         }
     }
 
@@ -1323,7 +1446,9 @@ class MainActivity : Activity() {
         if (file == null) { toast("Snimak nije dostupan."); return }
         try {
             stopPlayback()
-            clipPlayer = ClipPlayer(this, file)
+            clipPlayer = ClipPlayer(this, file, clip.label.display,
+                onReview = { stopPlayback(); editClipLabel(clip) },
+                onAnalysis = { stopPlayback(); analyseClip(clip) })
         } catch (error: Exception) {
             stopPlayback()
             toast("Ne može da se pusti snimak: " + error.message)

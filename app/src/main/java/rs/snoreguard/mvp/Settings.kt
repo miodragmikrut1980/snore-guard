@@ -40,6 +40,10 @@ class Settings(context: Context) {
                 .putBoolean("alarm_progressive", value.progressive).apply()
         }
 
+    var appearance: String
+        get() = prefs.getString("appearance", "dark")?.takeIf { it in listOf("dark","light","system") } ?: "dark"
+        set(value) { require(value in listOf("dark","light","system")); prefs.edit().putString("appearance",value).apply() }
+
     /** Local time, minute of day. Editing the window affects the next start. */
     var windowStartMinutes: Int
         get() = prefs.getInt("window_start", 22 * 60).coerceIn(0, 1439)

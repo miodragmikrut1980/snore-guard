@@ -1,0 +1,7 @@
+<resources>
+    <color name="background">#101A29</color><color name="card">#1B293C</color>
+    <color name="card_outline">#34465E</color><color name="primary">#75DDC7</color>
+    <color name="text_primary">#F4F7FC</color><color name="text_secondary">#B1C0D1</color>
+    <color name="warning">#F5C77B</color><color name="button_text">#092C27</color>
+    <color name="danger">#FF9696</color>
+</resources>

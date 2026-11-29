@@ -13,7 +13,8 @@ import java.io.File
 import java.util.Locale
 
 /** Dialog owns its playback and releases on close/pause. No playback during monitoring. */
-class ClipPlayer(private val activity: Activity, file: File) {
+class ClipPlayer(private val activity: Activity, file: File, label: String = "",
+                 onReview: (() -> Unit)? = null, onAnalysis: (() -> Unit)? = null) {
     private val handler = Handler(Looper.getMainLooper())
     private var media: MediaPlayer? = null
     private var dialog: AlertDialog? = null
@@ -67,8 +68,21 @@ class ClipPlayer(private val activity: Activity, file: File) {
             val panel = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(pad, pad, pad, pad)
+                addView(TextView(activity).apply {
+                    text=label; textSize=14f; setTextColor(activity.getColor(R.color.text_secondary))
+                })
                 addView(waveform, LinearLayout.LayoutParams(-1, pad * 6))
                 addView(seek); addView(time); addView(play)
+                play.setBackgroundResource(R.drawable.bg_primary)
+                play.setTextColor(activity.getColor(R.color.button_text))
+                listOf("Oceni snimak" to onReview, "AI analiza zvuka" to onAnalysis).forEach { (title, callback) ->
+                    if (callback != null) addView(Button(activity).apply {
+                        text=title; isAllCaps=false
+                        setBackgroundResource(R.drawable.bg_secondary)
+                        setTextColor(activity.getColor(R.color.text_primary))
+                        setOnClickListener { close(); callback() }
+                    },LinearLayout.LayoutParams(-1,-2).apply { topMargin=pad/2 })
+                }
             }
             dialog = AlertDialog.Builder(activity).setTitle("Preslušavanje WAV snimka")
                 .setView(panel).setNegativeButton("Zatvori", null).create()

@@ -85,7 +85,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
         if (r.assessed == 0) return
         val line = LinearLayout(context).apply { orientation=HORIZONTAL; background=surface(outline); clipToOutline=true }
         parent.addView(line,LayoutParams(LayoutParams.MATCH_PARENT,dp(9)).apply { topMargin=dp(12) })
-        listOf(r.quiet to mint,r.returned to amber,r.continued to 0xffF87171.toInt()).forEach { (count,color) ->
+        listOf(r.quiet to mint,r.returned to amber,r.continued to context.getColor(R.color.danger)).forEach { (count,color) ->
             if (count > 0) line.addView(View(context).apply { setBackgroundColor(color) },LayoutParams(0,LayoutParams.MATCH_PARENT,count.toFloat()))
         }
     }
@@ -119,7 +119,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             bar(reaction,response)
             metricRow(reaction,"Bez povratka do 60 s od alarma",response.quiet.toString(),mint)
             metricRow(reaction,"Povratak u prvih 60 s",response.returned.toString(),amber)
-            metricRow(reaction,"Nije se smirilo u prvih 30 s",response.continued.toString(),0xffF87171.toInt())
+            metricRow(reaction,"Nije se smirilo u prvih 30 s",response.continued.toString(),context.getColor(R.color.danger))
         }
         addText(reaction,"Posmatrana reakcija na obaveštenje; vibracija sata i njen efekat nisu potvrđeni.",12f,muted,top=12)
 

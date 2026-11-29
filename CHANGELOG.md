@@ -1,3 +1,10 @@
+## v0.11.0 — Premium UI refresh
+
+- Compact home overview with four latest-night metric tiles and collapsed technical/test sections.
+- Dark, light and system appearance settings; improved color contrast and card styling.
+- Expandable sleep, hourly, trend, reliability and history sections; clip filters and compact recording cards.
+- Direct review and local AI analysis actions from waveform player; preserve monitoring, history and recording formats.
+
 ## v0.10.7 — Local audio intelligence
 
 - On-demand offline clip analysis: RMS/peak digital level, per-window snoring scores and maximum YAMNet scores for snoring, breathing, cough, speech, music and animals. Scores are not probabilities or calibrated loudness.
