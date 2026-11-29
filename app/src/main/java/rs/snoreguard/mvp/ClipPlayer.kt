@@ -73,8 +73,25 @@ class ClipPlayer(private val activity: Activity, file: File, label: String = "",
                 addView(TextView(activity).apply {
                     text=label; textSize=14f; setTextColor(activity.getColor(R.color.text_secondary))
                 })
-                addView(waveform, LinearLayout.LayoutParams(-1, pad * 6))
-                addView(seek); addView(time); addView(play)
+                val playerCard = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(R.drawable.bg_card)
+                    setPadding(pad,pad,pad,pad)
+                    addView(TextView(activity).apply {
+                        text = "Zvučni zapis"; textSize = 20f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(activity.getColor(R.color.text_primary))
+                    })
+                    addView(waveform, LinearLayout.LayoutParams(-1, pad * 5).apply { topMargin = pad })
+                    seek.progressTintList = android.content.res.ColorStateList.valueOf(activity.getColor(R.color.primary))
+                    seek.thumbTintList = seek.progressTintList
+                    addView(seek)
+                    time.setTextColor(activity.getColor(R.color.text_secondary))
+                    time.gravity = android.view.Gravity.END
+                    addView(time)
+                    addView(play, LinearLayout.LayoutParams(-1,-2).apply { topMargin = pad })
+                }
+                addView(playerCard, LinearLayout.LayoutParams(-1,-2).apply { topMargin = pad/2; bottomMargin = pad/2 })
                 play.setBackgroundResource(R.drawable.bg_primary)
                 play.setTextColor(activity.getColor(R.color.button_text))
                 listOf("Oceni snimak" to onReview, "AI analiza zvuka" to onAnalysis).forEach { (title, callback) ->
