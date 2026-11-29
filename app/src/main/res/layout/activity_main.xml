@@ -438,18 +438,18 @@
         <Button android:id="@+id/tabMonitor" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
             android:text="Praćenje" android:textSize="12sp" android:textAllCaps="false"
-            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" />
+            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_monitor" android:drawablePadding="3dp" android:paddingTop="8dp" android:paddingBottom="6dp" />
         <Button android:id="@+id/tabStats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
             android:text="Statistika" android:textSize="12sp" android:textAllCaps="false"
-            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" />
+            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_stats" android:drawablePadding="3dp" android:paddingTop="8dp" android:paddingBottom="6dp" />
         <Button android:id="@+id/tabClips" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
             android:text="Snimci" android:textSize="12sp" android:textAllCaps="false"
-            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" />
+            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_clips" android:drawablePadding="3dp" android:paddingTop="8dp" android:paddingBottom="6dp" />
         <Button android:id="@+id/tabSettings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="56dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
             android:text="Opcije" android:textSize="12sp" android:textAllCaps="false"
-            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" />
+            android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_settings" android:drawablePadding="3dp" android:paddingTop="8dp" android:paddingBottom="6dp" />
     </LinearLayout>
 </LinearLayout>

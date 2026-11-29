@@ -29,15 +29,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            ./gradlew --no-daemon connectedDebugAndroidTest
-            mkdir -p ui-evidence
-            for mode in light dark; do
-              for screen in monitor stats clips settings; do
-                adb exec-out run-as rs.snoreguard.mvp cat files/ui-evidence/${mode}_${screen}.png > ui-evidence/${mode}_${screen}.png
-                test -s ui-evidence/${mode}_${screen}.png
-              done
-            done
+          script: bash .github/scripts/ui-evidence.sh
       - name: Upload real emulator screenshots
         if: always()
         uses: actions/upload-artifact@v4
