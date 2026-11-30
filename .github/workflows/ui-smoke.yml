@@ -30,13 +30,13 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash .github/scripts/ui-evidence.sh
-      - name: Upload real emulator screenshots
-        if: always()
+      - name: Upload validated emulator screenshots
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: SnoreGuard-rc2-ui-screenshots
+          name: SnoreGuard-rc3-ui-screenshots
           path: ui-evidence/
-          if-no-files-found: ignore
+          if-no-files-found: error
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
