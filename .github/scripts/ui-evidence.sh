@@ -6,6 +6,10 @@ set -euo pipefail
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm path rs.snoreguard.mvp
+# Grant runtime permissions before capturing the four application screens.
+# Otherwise first-launch Permission Center overlays each tab and duplicates evidence.
+adb shell pm grant rs.snoreguard.mvp android.permission.RECORD_AUDIO
+adb shell pm grant rs.snoreguard.mvp android.permission.POST_NOTIFICATIONS
 mkdir -p ui-evidence
 adb shell am instrument -w -r rs.snoreguard.mvp.test/androidx.test.runner.AndroidJUnitRunner | tee ui-evidence/instrumentation.txt
 grep -Eq 'OK \([1-9][0-9]* tests?\)' ui-evidence/instrumentation.txt
