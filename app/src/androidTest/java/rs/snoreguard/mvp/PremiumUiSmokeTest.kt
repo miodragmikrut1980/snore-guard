@@ -55,6 +55,18 @@ class PremiumUiSmokeTest {
                             scroll.scrollTo(0,0)
                         }
                         instrumentation.waitForIdleSync()
+                        // Idle on the main thread does not guarantee SurfaceFlinger has
+                        // presented the new tab. Wait for a committed frame and focus.
+                        val frame = java.util.concurrent.CountDownLatch(1)
+                        scenario.onActivity { activity ->
+                            val decor = activity.window.decorView
+                            decor.viewTreeObserver.registerFrameCommitCallback { frame.countDown() }
+                            decor.invalidate()
+                        }
+                        assertTrue("Frame not committed: ${mode}_${names[i]}",
+                            frame.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                        instrumentation.waitForIdleSync()
+                        android.os.SystemClock.sleep(350)
                         val bitmap=instrumentation.uiAutomation.takeScreenshot()
                         assertNotNull(bitmap)
                         val dir=java.io.File(instrumentation.targetContext.filesDir,"ui-evidence")
