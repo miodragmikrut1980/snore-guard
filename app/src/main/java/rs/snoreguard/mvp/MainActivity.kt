@@ -1897,9 +1897,23 @@ class MainActivity : Activity() {
     }
 
     private fun showSetupGuide() {
-        val items=arrayOf("1 · Dozvole za mikrofon i obaveštenja",
-            "2 · Baterija i rad u pozadini", "3 · Huawei Health i sat",
-            "4 · Test alarma i potvrda vibracije", "5 · Raspored i čuvanje snimaka")
+        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val nm = getSystemService(NotificationManager::class.java)
+        val channel = nm.getNotificationChannel(if(settings.phoneVibration) AlertNotifier.VIBRATE_CHANNEL else AlertNotifier.SILENT_CHANNEL)
+        val groupBlocked = if(Build.VERSION.SDK_INT >= 28) channel?.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true else false
+        val alarmOk = notificationsEnabled() && (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            channel != null && channel.importance != NotificationManager.IMPORTANCE_NONE && !groupBlocked
+        val pm = getSystemService(PowerManager::class.java)
+        val batteryOk = pm.isIgnoringBatteryOptimizations(packageName) && !pm.isPowerSaveMode
+        val watchOk = settings.watchConfirmed()
+        fun mark(ok: Boolean) = if(ok) "✓" else "○"
+        val items = arrayOf(
+            "${mark(micOk && alarmOk)} Mikrofon i obaveštenja\n    ${if(micOk && alarmOk) "Dozvole su uključene" else "Omogući prepoznavanje i alarm"}",
+            "${mark(batteryOk)} Rad tokom noći\n    ${if(batteryOk) "Android provera uredna" else "Proveri štednju baterije"}",
+            "○ Huawei Health i sat\n    Proveri vezu i prosleđivanje alarma",
+            "${mark(watchOk)} Test vibracije\n    ${if(watchOk) "Ranije ručno potvrđeno" else "Proveri da li sat vibrira"}",
+            "• Raspored i snimci\n    Prilagodi vreme praćenja")
         AlertDialog.Builder(this).setTitle("Pripremi SnoreGuard za noć")
             .setItems(items) { _, which ->
                 when(which) {
