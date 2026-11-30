@@ -368,6 +368,7 @@ class MainActivity : Activity() {
         }
         setupPremiumControls(savedInstanceState)
         selectTab(currentTab)
+        if (savedInstanceState == null && !MonitorService.isActive && missingCorePermissions().isNotEmpty()) showSetupGuide()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -665,7 +666,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_SETUP) { refreshReadiness(); return }
+        if (requestCode == REQUEST_SETUP) { refreshReadiness(); showSetupGuide(); return }
         if (requestCode == REQUEST_SLEEP) {
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
                 "Dozvola data. Dodirni Učitaj san." else "Dozvola za san nije data.")
@@ -678,6 +679,7 @@ class MainActivity : Activity() {
                 executeAction(action)
             } else {
                 toast("Dozvole nisu date. Mikrofon i obaveštenja su potrebni za praćenje.")
+                showSetupGuide()
             }
         }
     }
@@ -1896,52 +1898,90 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    private var permissionCenter: AlertDialog? = null
+    private var permissionCenterReturning = false
+
+    private fun missingCorePermissions(): Array<String> = buildList {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            add(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            add(Manifest.permission.POST_NOTIFICATIONS)
+    }.toTypedArray()
+
+    private fun openPermissionSettings(intent: Intent) {
+        permissionCenterReturning = true
+        try { startActivity(intent) }
+        catch (_: Exception) {
+            try { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { permissionCenterReturning = false; toast("Podešavanje nije dostupno na ovom telefonu."); showSetupGuide() }
+        }
+    }
+
     private fun showSetupGuide() {
-        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val nm = getSystemService(NotificationManager::class.java)
-        val channel = nm.getNotificationChannel(if(settings.phoneVibration) AlertNotifier.VIBRATE_CHANNEL else AlertNotifier.SILENT_CHANNEL)
-        val groupBlocked = if(Build.VERSION.SDK_INT >= 28) channel?.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } == true else false
-        val alarmOk = notificationsEnabled() && (Build.VERSION.SDK_INT < 33 ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            channel != null && channel.importance != NotificationManager.IMPORTANCE_NONE && !groupBlocked
+        permissionCenter?.dismiss()
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val alarm = AlertNotifier.canPostWatchAlert(this)
         val pm = getSystemService(PowerManager::class.java)
-        val batteryOk = pm.isIgnoringBatteryOptimizations(packageName) && !pm.isPowerSaveMode
-        val watchOk = settings.watchConfirmed()
-        fun mark(ok: Boolean) = if(ok) "✓" else "○"
-        val items = arrayOf(
-            "${mark(micOk && alarmOk)} Mikrofon i obaveštenja\n    ${if(micOk && alarmOk) "Dozvole su uključene" else "Omogući prepoznavanje i alarm"}",
-            "${mark(batteryOk)} Rad tokom noći\n    ${if(batteryOk) "Android provera uredna" else "Proveri štednju baterije"}",
-            "○ Huawei Health i sat\n    Proveri vezu i prosleđivanje alarma",
-            "${mark(watchOk)} Test vibracije\n    ${if(watchOk) "Ranije ručno potvrđeno" else "Proveri da li sat vibrira"}",
-            "• Raspored i snimci\n    Prilagodi vreme praćenja")
-        AlertDialog.Builder(this).setTitle("Pripremi SnoreGuard za noć")
-            .setItems(items) { _, which ->
-                when(which) {
-                    0 -> {
-                        val permissions=mutableListOf<String>()
-                        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
-                            permissions.add(Manifest.permission.RECORD_AUDIO)
-                        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-                            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-                        if(permissions.isEmpty()) findViewById<Button>(R.id.appSettingsButton).performClick()
-                        else requestPermissions(permissions.toTypedArray(),REQUEST_SETUP)
-                    }
-                    1 -> {
-                        sectionStates[R.id.readinessPanel]=false
-                        findViewById<Button>(R.id.readinessToggle).performClick()
-                        findViewById<Button>(R.id.batterySettingsButton).performClick()
-                    }
-                    2 -> AlertDialog.Builder(this).setTitle("Huawei Health / GT 2")
-                        .setMessage("U Huawei Health proveri vezu sa satom, pristup obaveštenjima i da je SnoreGuard uključen na listi aplikacija. Proveri DND na satu. Na Xiaomi/HyperOS proveri bateriju i rad u pozadini za obe aplikacije. SnoreGuard ne može pouzdano proveriti ova podešavanja.")
-                        .setPositiveButton("U redu",null).show()
-                    3 -> {
-                        if(sectionStates[R.id.testsPanel]!=true) findViewById<Button>(R.id.testsToggle).performClick()
-                        val panel=findViewById<android.view.View>(R.id.testsPanel)
-                        panel.post { panel.requestRectangleOnScreen(android.graphics.Rect(0,0,panel.width,1),true) }
-                    }
-                    4 -> selectTab(3)
-                }
-            }.setNegativeButton("Zatvori",null).show()
+        val battery = pm.isIgnoringBatteryOptimizations(packageName)
+        val watch = settings.watchConfirmed()
+        val appDetails = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        val notificationSettings = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)
+        val batterySettings = Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        fun row(label: String, action: () -> Unit) {
+            content.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { permissionCenter?.dismiss(); action() }
+            })
+        }
+        fun mark(ok: Boolean) = if (ok) "✓" else "○"
+        content.addView(TextView(this).apply {
+            text = "${listOf(mic, alarm, battery).count { it }} / 3 Android provere završene"
+            textSize = 17f
+        })
+        fun next() {
+            when {
+                missingCorePermissions().isNotEmpty() -> requestPermissions(missingCorePermissions(), REQUEST_SETUP)
+                !alarm -> openPermissionSettings(notificationSettings)
+                !battery -> openPermissionSettings(batterySettings)
+                else -> showSetupGuide()
+            }
+        }
+        row(if (mic && alarm && battery) "✓ Android dozvole spremne" else "Podesi sve potrebne dozvole") { next() }
+        row("${mark(mic)} Mikrofon") {
+            if (!mic && shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_SETUP)
+            else openPermissionSettings(appDetails)
+        }
+        row("${mark(alarm)} Obaveštenja i alarm") { openPermissionSettings(notificationSettings) }
+        row("${mark(battery)} Rad u pozadini") { openPermissionSettings(batterySettings) }
+        row("Xiaomi / HyperOS · automatsko pokretanje") {
+            openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        }
+        row("${mark(watch)} Test vibracije sata") {
+            selectTab(0)
+            if (sectionStates[R.id.testsPanel] != true) findViewById<Button>(R.id.testsToggle).performClick()
+            requirePermissionsThen("test_burst")
+        }
+        row("Huawei Health · podešavanje sata") {
+            val launch = packageManager.getLaunchIntentForPackage("com.huawei.health")
+            if (launch != null) openPermissionSettings(launch)
+            else openPermissionSettings(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        row("Health Connect · opcionalno") {
+            if (Build.VERSION.SDK_INT >= 34) openPermissionSettings(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
+            else { toast("Integracija zahteva Android 14 ili noviji."); showSetupGuide() }
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(content) }
+        permissionCenter = AlertDialog.Builder(this).setTitle("Centar za dozvole")
+            .setView(scroll).setNegativeButton("Zatvori", null).show()
     }
 
     private fun evaluateReadiness(): String {
@@ -1999,6 +2039,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (permissionCenterReturning) { permissionCenterReturning = false; showSetupGuide() }
         handler.removeCallbacks(updater)
         handler.post(updater)
     }
