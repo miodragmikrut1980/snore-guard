@@ -1286,7 +1286,7 @@ class MainActivity : Activity() {
 
     private fun updateRecordingDescription() {
         recordingDescription.text = if (settings.saveSnoreClips) {
-            "✓ Čuvanje WAV snimaka uključeno. Radi u sledećoj noćnoj sesiji."
+            "✓ Snimanje potvrđenih epizoda uključeno, nezavisno od alarma. Od sledeće noćne sesije. Do 40 snimaka, najmanje 1 min razmaka. Najstariji se zamenjuju. Test hrkanja ne čuva snimke."
         } else "Čuvanje zvuka je isključeno. Raniji snimci ostaju do brisanja."
     }
 
