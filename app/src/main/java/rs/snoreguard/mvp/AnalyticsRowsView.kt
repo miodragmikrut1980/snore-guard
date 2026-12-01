@@ -24,7 +24,7 @@ class AnalyticsRowsView @JvmOverloads constructor(context: Context, attrs: Attri
     init { orientation = VERTICAL }
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
 
-    fun render(rows: List<Row>, onAction: ((Int) -> Unit)? = null) {
+    fun render(rows: List<Row>, primaryMax: Double? = null, onAction: ((Int) -> Unit)? = null) {
         callback = onAction
         if (signature == rows) return
         signature = rows.toList()
@@ -33,7 +33,7 @@ class AnalyticsRowsView @JvmOverloads constructor(context: Context, attrs: Attri
             addView(TextView(context).apply { text = "Nema podataka."; setTextColor(muted); textSize = 14f })
             return
         }
-        val maxA = (rows.mapNotNull { it.primary }.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
+        val maxA = primaryMax ?: (rows.mapNotNull { it.primary }.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
         val maxB = (rows.mapNotNull { it.secondary }.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
         // Compact overview chart; detailed accessible rows remain below.
         val chart = object : View(context) {
