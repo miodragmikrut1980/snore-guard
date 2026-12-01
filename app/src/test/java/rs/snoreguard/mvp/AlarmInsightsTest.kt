@@ -36,4 +36,27 @@ class AlarmInsightsTest {
         assertEquals(1,s.rejected)
         assertEquals(1,s.added)
     }
+    private fun modeRows(mode: String, quiet: Int, continued: Int, inconclusive: Int = 0,
+                         nights: Int = 3, smart: Boolean? = false) =
+        (1..nights).map { AlarmInsights.Session(it.toLong(), "HIGH", mode, smart,
+            AlertResponseTracker.Snapshot(started=quiet+continued+inconclusive,
+                quiet=quiet, continued=continued, inconclusive=inconclusive)) }
+
+    @Test fun recommendationRequiresEnoughComparableData() {
+        assertTrue(AlarmInsights.recommendation(modeRows("A",9,1)).contains("nema dovoljno"))
+        assertTrue(AlarmInsights.recommendation(modeRows("A",9,1)+modeRows("B",5,5,nights=2)).contains("nema dovoljno"))
+        assertTrue(AlarmInsights.recommendation(modeRows("A",9,1)+modeRows("B",5,5,inconclusive=5)).contains("nema dovoljno"))
+        assertTrue(AlarmInsights.recommendation(modeRows("A",9,1)+modeRows("B",5,5,smart=null)).contains("nema dovoljno"))
+    }
+
+    @Test fun recommendationDoesNotPreferNearlyEqualModes() {
+        assertTrue(AlarmInsights.recommendation(modeRows("A",19,1)+modeRows("B",18,2)).contains("Nema jasne prednosti"))
+    }
+
+    @Test fun recommendationReportsObservedWinnerWithoutChangingSettings() {
+        val result = AlarmInsights.recommendation(modeRows("A",9,1)+modeRows("B",5,5))
+        assertTrue(result.contains("A,"))
+        assertTrue(result.contains("27/30"))
+        assertTrue(result.contains("Podešavanja nisu promenjena"))
+    }
 }
