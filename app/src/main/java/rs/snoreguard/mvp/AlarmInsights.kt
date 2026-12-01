@@ -17,6 +17,23 @@ object AlarmInsights {
     fun select(rows: List<Session>, from: Long, through: Long, sensitivity: String): List<Session> =
         rows.filter { it.start in from..through && it.sensitivity == sensitivity }
 
+    /** Descriptive comparison only; not a causal estimate of watch vibration. */
+    fun recommendation(rows: List<Session>): String {
+        val eligible = rows.groupBy { it.mode to it.smart }.filter { (key, sessions) ->
+            val s = summarize(sessions)
+            key.second != null && sessions.size >= 3 && s.assessed >= 20 &&
+                s.started > 0 && s.assessed.toDouble() / s.started >= 0.8
+        }.map { (key, sessions) -> key to summarize(sessions) }
+            .sortedByDescending { it.second.settledPercent ?: 0.0 }
+        if (eligible.size < 2) return "Još nema dovoljno uporedivih podataka: potrebna su najmanje dva režima, po 3 sesije i 20 procenjenih serija."
+        val best = eligible[0]
+        val next = eligible[1]
+        val gap = (best.second.settledPercent ?: 0.0) - (next.second.settledPercent ?: 0.0)
+        if (gap < 10.0) return "Nema jasne prednosti jednog režima. Zadrži postojeća podešavanja."
+        val smart = if (best.first.second == true) "pametan nastavak uključen" else "pametan nastavak isključen"
+        return "Najviša zabeležena stopa smirivanja: ${best.first.first}, $smart (${best.second.settled}/${best.second.assessed}). Razmotri ovaj režim za poređenje tokom narednih noći. Podešavanja nisu promenjena; rezultat ne dokazuje uzročni efekat."
+    }
+
     fun summarize(rows: List<Session>): Summary {
         val s = rows.map { it.response }
         val t = s.mapNotNull { it.timing }
