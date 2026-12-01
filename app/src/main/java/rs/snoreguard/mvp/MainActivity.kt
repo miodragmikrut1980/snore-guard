@@ -1305,6 +1305,7 @@ class MainActivity : Activity() {
             "Sačuvano: ${clips.size} WAV snimaka • ocenjeno: $reviewed. " +
                 "Dodirni snimak za slušanje, ocenu ili belešku."
         }
+        clipCountText.append("\nDijagnostika od uvođenja RC7: " + clipStore.captureDiagnostics())
         val signature = settings.adaptiveDetection.toString() + "|" + clipFilter + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
