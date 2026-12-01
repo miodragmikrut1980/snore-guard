@@ -55,6 +55,16 @@ class SnoreClipStore(context: Context) {
     private val dir = File(context.filesDir, "snore_clips")
     private val validFile = Regex("^snore_[0-9]{8}_[0-9]{6}_[a-f0-9]{32}\\.wav$")
 
+    fun captureDiagnostics(): String = synchronized(lock) {
+        "Sačuvano: ${prefs.getInt("capture_saved", 0)} • Preskočeno: ${prefs.getInt("capture_skipped", 0)} • Greške: ${prefs.getInt("capture_failed", 0)}"
+    }
+
+    fun recordCaptureOutcome(outcome: String) = synchronized(lock) {
+        require(outcome in setOf("saved", "skipped", "failed"))
+        val key = "capture_$outcome"
+        prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+    }
+
     fun list(): List<SnoreClip> = synchronized(lock) {
         val array = try { JSONArray(prefs.getString("clips", "[]")) } catch (_: Exception) { JSONArray() }
         val clips = ArrayList<SnoreClip>()
@@ -349,8 +359,12 @@ class SnoreClipCapture(
 
     /** Called after two distinct snore events confirm an alert. */
     fun trigger(timestamp: Long = System.currentTimeMillis()) {
-        if (!enabled || capture != null || savedThisSession >= MAX_PER_SESSION) return
-        if (lastCaptureAt > 0L && timestamp - lastCaptureAt < MIN_CLIP_INTERVAL_MS) return
+        if (!enabled) return
+        if (capture != null || savedThisSession >= MAX_PER_SESSION ||
+            (lastCaptureAt > 0L && timestamp - lastCaptureAt < MIN_CLIP_INTERVAL_MS)) {
+            store.recordCaptureOutcome("skipped")
+            return
+        }
         lastCaptureAt = timestamp
         val buf = ShortArray(PRE_SAMPLES + POST_SAMPLES)
         val first = if (ringFilled == ring.size) ringWrite else 0
@@ -368,11 +382,16 @@ class SnoreClipCapture(
     private fun finish() {
         val buf = capture ?: return
         capture = null
-        if (captureLength < SnoreClipStore.SAMPLE_RATE * 2) return
+        if (captureLength < SnoreClipStore.SAMPLE_RATE * 2) {
+            store.recordCaptureOutcome("skipped")
+            return
+        }
         try {
             store.save(buf, captureLength, recordedAt)
             savedThisSession++
+            store.recordCaptureOutcome("saved")
         } catch (ex: Exception) {
+            store.recordCaptureOutcome("failed")
             error("Snimak nije sačuvan: " + (ex.message ?: "greška čuvanja"))
         }
     }
