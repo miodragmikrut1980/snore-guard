@@ -318,10 +318,11 @@ class MonitorService : Service() {
                 )
                 if (engine.episodes > beforeEvents) {
                     // Distinct-event timestamp, never the overlapping window count.
-                    store.recordSnoreAt(System.currentTimeMillis())
+                    val detectedAt = System.currentTimeMillis()
+                    store.recordSnoreAt(detectedAt)
+                    clipCapture.trigger(detectedAt)
                 }
                 if (alert) {
-                    clipCapture.trigger()
                     store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
