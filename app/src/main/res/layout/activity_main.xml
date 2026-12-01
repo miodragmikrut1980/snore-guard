@@ -11,9 +11,9 @@
                 android:layout_marginEnd="10dp" />
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:text="SnoreGuard" android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.01" android:textColor="@color/text_primary" android:textSize="21sp" />
+                android:letterSpacing="0.01" android:textColor="@color/text_primary" android:textSize="21sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="21sp" android:autoSizeStepGranularity="1sp" />
             <TextView android:id="@+id/versionText" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                android:layout_height="wrap_content" android:layout_marginStart="6dp"
                 android:text="v…" android:textColor="@color/text_secondary"
                 android:textSize="12sp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>
@@ -459,7 +459,7 @@
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_clips" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
         <Button android:id="@+id/tabSettings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
-            android:text="Podešavanja" android:textSize="12sp" android:textAllCaps="false"
+            android:text="Podešavanja" android:textSize="10sp" android:maxLines="1" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_settings" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
     </LinearLayout>
 </LinearLayout>
