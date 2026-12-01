@@ -380,7 +380,7 @@ class SnoreClipCapture(
     companion object {
         const val PRE_SAMPLES = 3 * SnoreClipStore.SAMPLE_RATE
         const val POST_SAMPLES = 9 * SnoreClipStore.SAMPLE_RATE
-        const val MAX_PER_SESSION = 10
-        const val MIN_CLIP_INTERVAL_MS = 20 * 60 * 1000L
+        const val MAX_PER_SESSION = 40
+        const val MIN_CLIP_INTERVAL_MS = 60 * 1000L
     }
 }
