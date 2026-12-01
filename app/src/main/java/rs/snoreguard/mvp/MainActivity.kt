@@ -914,7 +914,8 @@ class MainActivity : Activity() {
             "Prosečno trajanje tišine do povratka: ${duration(s.meanQuietSeconds)} (${s.measuredReturns} izmerenih povrataka)\n" +
             "Bez povratka tokom 10 min: ${s.noReturn10m}\n" +
             "Neprocenjene serije: ${s.inconclusive + s.pending}; prekinuta/nepotpuna praćenja povratka: ${s.interrupted+s.timingPending}\n" +
-            "Promena: $difference\n" +
+            "Promena: $difference\n\n" +
+            "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
             "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
         val groups = selected.groupBy { it.mode to it.smart }.entries.sortedBy { it.key.first + it.key.second }
         findViewById<AnalyticsRowsView>(R.id.alarmModeComparison).render(groups.map { (key, rows) ->
