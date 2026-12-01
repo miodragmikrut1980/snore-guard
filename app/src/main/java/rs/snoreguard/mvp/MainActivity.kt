@@ -1909,6 +1909,19 @@ class MainActivity : Activity() {
             add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
 
+    private fun requestSetupPermissions(permissions: Array<String>) {
+        val prefs = getSharedPreferences("permission_setup", MODE_PRIVATE)
+        val requestable = permissions.filter {
+            !prefs.getBoolean(it, false) || shouldShowRequestPermissionRationale(it)
+        }
+        if (requestable.isEmpty()) {
+            openPermissionSettings(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            return
+        }
+        prefs.edit().apply { requestable.forEach { putBoolean(it, true) } }.apply()
+        requestPermissions(requestable.toTypedArray(), REQUEST_SETUP)
+    }
+
     private fun openPermissionSettings(intent: Intent) {
         permissionCenterReturning = true
         try { startActivity(intent) }
@@ -1948,19 +1961,23 @@ class MainActivity : Activity() {
         })
         fun next() {
             when {
-                missingCorePermissions().isNotEmpty() -> requestPermissions(missingCorePermissions(), REQUEST_SETUP)
+                missingCorePermissions().isNotEmpty() -> requestSetupPermissions(missingCorePermissions())
                 !alarm -> openPermissionSettings(notificationSettings)
                 !battery -> openPermissionSettings(batterySettings)
-                else -> showSetupGuide()
+                else -> permissionCenter?.dismiss()
             }
         }
         row(if (mic && alarm && battery) "✓ Android dozvole spremne" else "Podesi sve potrebne dozvole") { next() }
         row("${mark(mic)} Mikrofon") {
-            if (!mic && shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_SETUP)
+            if (!mic)
+                requestSetupPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
             else openPermissionSettings(appDetails)
         }
-        row("${mark(alarm)} Obaveštenja i alarm") { openPermissionSettings(notificationSettings) }
+        row("${mark(alarm)} Obaveštenja i alarm") {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestSetupPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+            else openPermissionSettings(notificationSettings)
+        }
         row("${mark(battery)} Rad u pozadini") { openPermissionSettings(batterySettings) }
         row("Xiaomi / HyperOS · automatsko pokretanje") {
             openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
