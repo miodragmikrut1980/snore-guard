@@ -922,6 +922,29 @@ class MainActivity : Activity() {
             "Promena: $difference\n\n" +
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
             "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
+        val nightly = selected.groupBy {
+            SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(it.start))
+        }.toSortedMap().entries.toList().takeLast(14)
+        val comparison = findViewById<AnalyticsRowsView>(R.id.alarmModeComparison)
+        val parent = comparison.parent as LinearLayout
+        val trendTag = "rc8_nightly_alarm_trend"
+        val trend = parent.findViewWithTag<AnalyticsRowsView>(trendTag) ?: AnalyticsRowsView(this).apply {
+            tag = trendTag
+            val heading = TextView(this@MainActivity).apply {
+                text = "Smirivanje po noćima (do 14 datuma)"
+                textSize = 18f
+                setTextColor(getColor(R.color.text_primary))
+            }
+            parent.addView(heading)
+            parent.addView(this)
+        }
+        trend.render(nightly.map { (day, sessions) ->
+            val result = AlarmInsights.summarize(sessions)
+            AnalyticsRowsView.Row(day.substring(8,10) + "." + day.substring(5,7) + ".", result.settledPercent,
+                "${pct(result.settledPercent)} · ${result.settled}/${result.assessed} procenjenih" +
+                    if (result.assessed in 1..4) " · mali uzorak" else "",
+                secondaryLabel = "Tišina do izmerenog povratka: ${duration(result.meanQuietSeconds)}")
+        }, primaryMax = 100.0)
         val groups = selected.groupBy { it.mode to it.smart }.entries.sortedBy { it.key.first + it.key.second }
         findViewById<AnalyticsRowsView>(R.id.alarmModeComparison).render(groups.map { (key, rows) ->
             val r = AlarmInsights.summarize(rows)
