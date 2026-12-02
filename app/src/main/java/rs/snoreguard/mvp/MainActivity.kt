@@ -962,14 +962,14 @@ class MainActivity : Activity() {
         ))
         val nightly = selected.groupBy {
             java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
-        }.toSortedMap().entries.toList().takeLast(14)
+        }.toSortedMap().entries.toList().takeLast(trendDays)
         val comparison = findViewById<AnalyticsRowsView>(R.id.alarmModeComparison)
         val parent = comparison.parent as LinearLayout
         val trendTag = "rc8_nightly_alarm_trend"
         val trend = parent.findViewWithTag<AnalyticsRowsView>(trendTag) ?: AnalyticsRowsView(this).apply {
             tag = trendTag
             val heading = TextView(this@MainActivity).apply {
-                text = "Smirivanje po noćima (do 14 datuma)"
+                text = "Smirivanje po noćima · izabrani period"
                 textSize = 18f
                 setTextColor(getColor(R.color.text_primary))
             }
@@ -981,7 +981,7 @@ class MainActivity : Activity() {
             AnalyticsRowsView.Row(day.substring(8,10) + "." + day.substring(5,7) + ".", result.settledPercent,
                 "${pct(result.settledPercent)} · ${result.settled}/${result.assessed} procenjenih" +
                     if (result.assessed in 1..4) " · mali uzorak" else "",
-                secondaryLabel = "Tišina do izmerenog povratka: ${duration(result.meanQuietSeconds)}")
+                secondaryLabel = "Tišina do izmerenog povratka: ${duration(result.meanQuietSeconds)} · ${result.measuredReturns} povrataka")
         }, primaryMax = 100.0)
         val groups = selected.groupBy { it.mode to it.smart }.entries.sortedBy { it.key.first + it.key.second }
         findViewById<AnalyticsRowsView>(R.id.alarmModeComparison).render(groups.map { (key, rows) ->
