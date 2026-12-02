@@ -11,7 +11,7 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
     val sampleCount: Int get() = examples.size
 
     fun threshold(scores: FloatArray, baseline: Float): Float {
-        if (examples.size < 2 || scores.isEmpty() || scores.any { !it.isFinite() }) return baseline
+        if (examples.size < 2 || scores.isEmpty() || scores.any { !it.isFinite() || it !in 0f..1f }) return baseline
         val positive = matches(scores, true)
         val negative = matches(scores, false)
         // A single strongly similar opposite-labelled clip is enough to
@@ -45,7 +45,7 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
         for (i in a.indices) {
             val x = a[i].toDouble()
             val y = b[i].toDouble()
-            if (!x.isFinite() || !y.isFinite()) return 0.0
+            if (!x.isFinite() || !y.isFinite() || x !in 0.0..1.0 || y !in 0.0..1.0) return 0.0
             dot += x * y
             aa += x * x
             bb += y * y
