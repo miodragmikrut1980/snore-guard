@@ -306,7 +306,7 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Podešavanja" android:fontFamily="sans-serif-medium"
             android:textColor="@color/text_primary" android:textSize="30sp" />
-        <Button android:id="@+id/appearanceButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:text="Tema" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary"/>
+        <Button android:id="@+id/appearanceButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:text="Izgled aplikacije · tema" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="24dp" android:text="AI DETEKCIJA" android:letterSpacing="0.10"
             android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="@color/text_secondary" />
@@ -348,13 +348,13 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="7dp" android:text="Alarmi tokom podešenog intervala" android:textColor="@color/text_secondary" android:textSize="14sp" />
             <Switch android:id="@+id/smartFollowupsSwitch" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                android:text="Smart upozorenja (eksperimentalno)" android:textColor="@color/text_primary"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp"
+                android:text="Pametni nastavak alarma (eksperimentalno)" android:textColor="@color/text_primary"
                 android:textSize="14sp" android:checked="false" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Opcionalno: prekini dodatne alarme ako AI ne detektuje hrkanje 10 s uz kontinuiranu analizu. Prvi alarm i maksimum režima ostaju isti. Važi od sledeće sesije."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
-            <Switch android:id="@+id/phoneVibrationSwitch" android:layout_width="match_parent" android:layout_height="wrap_content"
+            <Switch android:id="@+id/phoneVibrationSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:layout_marginTop="14dp" android:text="Vibracija i na telefonu" android:textColor="@color/text_primary"
                 android:textSize="14sp" android:checked="false" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -382,7 +382,7 @@
                 android:text="Izaberi raspored. Praćenje se pokreće ručno i zaustavlja na kraju intervala."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
             <Switch android:id="@+id/saveClipsSwitch" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="16dp"
                 android:text="Sačuvaj kratke snimke hrkanja"
                 android:textSize="14sp" android:textColor="@color/text_primary" android:checked="false" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -395,7 +395,7 @@
                 android:textSize="12sp" android:textColor="@color/warning" />
         </LinearLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="EXPORT I IMPORT STATISTIKE" android:letterSpacing="0.10"
+            android:layout_marginTop="26dp" android:text="PODACI I REZERVNE KOPIJE" android:letterSpacing="0.10"
             android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="@color/text_secondary" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="16dp"
@@ -409,11 +409,11 @@
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
             <Button android:id="@+id/fullExportButton" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="50dp" android:layout_marginTop="10dp"
-                android:text="Export kompletne kopije (ZIP)" android:textAllCaps="false"
+                android:text="Sačuvaj kompletnu kopiju (ZIP)" android:textAllCaps="false"
                 android:textColor="@color/button_text" android:background="@drawable/bg_primary" />
             <Button android:id="@+id/fullImportButton" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="50dp" android:layout_marginTop="9dp"
-                android:text="Import kompletne kopije (ZIP)" android:textAllCaps="false"
+                android:text="Vrati kompletnu kopiju (ZIP)" android:textAllCaps="false"
                 android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
             <TextView android:id="@+id/fullBackupStatus" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="9dp"
