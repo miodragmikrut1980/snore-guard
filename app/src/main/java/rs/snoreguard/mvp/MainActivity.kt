@@ -988,10 +988,13 @@ class MainActivity : Activity() {
         val evaluated = on.sumOf { it.evaluated.toLong() }
         val rejected = on.sumOf { it.rejected.toLong() }
         val added = on.sumOf { it.added.toLong() }
+        val changed = rejected + added
+        val changeRate = if (evaluated > 0) String.format(Locale.ROOT, "%.2f%%", changed * 100.0 / evaluated) else "—"
         findViewById<TextView>(R.id.adaptiveInsightsSummary).text =
             if (stats.isEmpty()) "Podaci o promenama odluka dostupni su od v0.10.4, nakon nove noćne sesije."
             else "Sesije: ${on.size} sa adaptacijom, $off bez adaptacije; ${rows.size - stats.size} bez merenja.\n" +
                 "Analizirano AI prozora sa adaptacijom: $evaluated\n" +
+                "Promenjene odluke: $changed / $evaluated ($changeRate)\n" +
                 "Bazne pozitivne odluke promenjene u negativne: $rejected\n" +
                 "Bazne negativne odluke promenjene u pozitivne: $added\n" +
                 "Najviše korišćenih ocenjenih primera: ${on.maxOfOrNull { it.examples } ?: 0}\n" +
