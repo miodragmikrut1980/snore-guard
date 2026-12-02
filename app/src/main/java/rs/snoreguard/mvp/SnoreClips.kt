@@ -65,7 +65,35 @@ class SnoreClipStore(context: Context) {
         prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
     }
 
+    private fun recoverPendingSave() {
+        val name = prefs.getString("pending_capture", null) ?: return
+        if (!validFile.matches(name)) return
+        val file = File(dir, name)
+        val array = try { JSONArray(prefs.getString("clips", "[]")) } catch (_: Exception) { return }
+        if ((0 until array.length()).any { array.optJSONObject(it)?.optString("filename") == name }) {
+            prefs.edit().remove("pending_capture").commit()
+            return
+        }
+        val bytes = file.length()
+        val samples = (bytes - 44L) / 2L
+        val valid = file.isFile && bytes % 2L == 0L && samples in (SAMPLE_RATE * 2L)..(SAMPLE_RATE * 15L) &&
+            runCatching {
+                val header = ByteArray(44)
+                java.io.DataInputStream(file.inputStream()).use { it.readFully(header) }
+                header.contentEquals(wavHeader(samples.toInt()))
+            }.getOrDefault(false)
+        if (valid && array.length() < MAX_STORED_CLIPS) {
+            array.put(JSONObject().put("filename", name)
+                .put("recordedAt", prefs.getLong("pending_capture_at", file.lastModified()))
+                .put("durationMs", samples * 1000L / SAMPLE_RATE).put("bytes", bytes))
+            prefs.edit().putString("clips", array.toString()).remove("pending_capture").commit()
+        } else if (!file.exists() || (!valid && file.delete())) {
+            prefs.edit().remove("pending_capture").commit()
+        }
+    }
+
     fun list(): List<SnoreClip> = synchronized(lock) {
+        recoverPendingSave()
         val array = try { JSONArray(prefs.getString("clips", "[]")) } catch (_: Exception) { JSONArray() }
         val clips = ArrayList<SnoreClip>()
         for (i in 0 until array.length()) {
@@ -98,6 +126,7 @@ class SnoreClipStore(context: Context) {
         val datePart = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date(recordedAt))
         val fileName = "snore_" + datePart + "_" +
             UUID.randomUUID().toString().replace("-", "") + ".wav"
+        val previous = list()
         val dest = File(dir, fileName)
         val temp = File(dir, fileName + ".tmp")
         try {
@@ -122,10 +151,11 @@ class SnoreClipStore(context: Context) {
             val actualHeader = ByteArray(expectedHeader.size)
             java.io.DataInputStream(temp.inputStream()).use { it.readFully(actualHeader) }
             check(actualHeader.contentEquals(expectedHeader)) { "Invalid WAV header" }
+            check(prefs.edit().putString("pending_capture", fileName)
+                .putLong("pending_capture_at", recordedAt).commit()) { "Cannot journal WAV save" }
             check(temp.renameTo(dest)) { "Cannot finalize WAV file" }
             check(dest.isFile && dest.length() == 44L + length * 2L) { "Final WAV file is incomplete" }
             val newClip = SnoreClip(fileName, recordedAt, length * 1000L / SAMPLE_RATE, dest.length())
-            val previous = list()
             val retained = (listOf(newClip) + previous).take(MAX_STORED_CLIPS)
             val array = JSONArray()
             for (clip in retained) {
@@ -136,7 +166,7 @@ class SnoreClipStore(context: Context) {
                     .put("label", clip.label.name)
                     .put("note", clip.note).put("falseSource", clip.falseSource.name))
             }
-            check(prefs.edit().putString("clips", array.toString()).commit()) {
+            check(prefs.edit().putString("clips", array.toString()).remove("pending_capture").commit()) {
                 "Cannot save clip metadata"
             }
             val keep = retained.map { it.filename }.toHashSet()
@@ -147,6 +177,7 @@ class SnoreClipStore(context: Context) {
         } catch (e: Exception) {
             temp.delete()
             dest.delete()
+            if (!dest.exists()) prefs.edit().remove("pending_capture").commit()
             throw e
         }
     }
