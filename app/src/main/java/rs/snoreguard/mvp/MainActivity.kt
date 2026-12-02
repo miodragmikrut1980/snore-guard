@@ -1373,7 +1373,11 @@ class MainActivity : Activity() {
         val positives = clips.count { it.label == ClipLabel.SNORE }
         val negatives = clips.count { it.label == ClipLabel.FALSE_ALARM }
         clipList.addView(TextView(this).apply {
-            text = "Adaptivno prepoznavanje (eksperimentalno)\nHrkanje: $positives • Lažni alarmi: $negatives\n" +
+            text = "Personal AI · eksperimentalna personalizacija\n" +
+                "Status: ${if (settings.adaptiveDetection) "Uključeno" else "Isključeno"}\n" +
+                "Ocenjeno: ${positives + negatives} / ${clips.size} • Neocenjeno: ${clips.size - positives - negatives}\n" +
+                "Hrkanje: $positives • Lažni alarmi: $negatives\n" +
+                "Kandidati za učenje: najviše ${minOf(12, positives) + minOf(12, negatives)} (pre provere kvaliteta i duplikata).\n" +
                 "Potrebna su najmanje 2 slična ocenjena snimka; sličan snimak sa suprotnom ocenom sprečava izmenu. Izmene važe od sledećeg pokretanja."
             setTextColor(getColor(R.color.text_primary))
         })
