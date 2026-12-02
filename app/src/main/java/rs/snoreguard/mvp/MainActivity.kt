@@ -2088,6 +2088,11 @@ class MainActivity : Activity() {
         } else {
             "⚠ Štednja baterije može prekinuti praćenje — proveri podešavanja"
         }
+        if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+            Build.MANUFACTURER.equals("Redmi", ignoreCase = true) ||
+            Build.MANUFACTURER.equals("POCO", ignoreCase = true)) {
+            lines += "ℹ Xiaomi / HyperOS: u informacijama o aplikaciji proveri Baterija → Bez ograničenja. Nazivi menija zavise od verzije sistema. Android ne može pouzdano proveriti ovo dodatno podešavanje."
+        }
         lines += if (powerManager.isPowerSaveMode) "⚠ Štednja baterije je trenutno uključena." else "✓ Štednja baterije je isključena."
         lines += when (nm.currentInterruptionFilter) {
             NotificationManager.INTERRUPTION_FILTER_ALL -> "✓ Android režim Ne uznemiravaj nije aktivan."
