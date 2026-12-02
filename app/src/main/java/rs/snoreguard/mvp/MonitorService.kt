@@ -336,7 +336,8 @@ class MonitorService : Service() {
                         }
                     }
                 }
-                if (engine.analysedFrames % 20 == 0) {
+                // Persist immediately on a distinct snore, even when no alarm is due.
+                if (engine.episodes > beforeEvents || engine.analysedFrames % 20 == 0) {
                     store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
