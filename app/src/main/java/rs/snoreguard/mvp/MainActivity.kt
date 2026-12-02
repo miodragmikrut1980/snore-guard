@@ -1372,6 +1372,30 @@ class MainActivity : Activity() {
         clipList.removeAllViews()
         val positives = clips.count { it.label == ClipLabel.SNORE }
         val negatives = clips.count { it.label == ClipLabel.FALSE_ALARM }
+        val reviewedCount = positives + negatives
+        val reviewPercent = if (clips.isEmpty()) 0 else reviewedCount * 100 / clips.size
+        clipList.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            setBackgroundResource(R.drawable.bg_secondary)
+            addView(TextView(this@MainActivity).apply {
+                text = "Napredak ocenjivanja"
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 16f
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = if (clips.isEmpty()) "Još nema snimaka" else "$reviewedCount / ${clips.size}  ·  $reviewPercent%"
+                textSize = 26f
+                setTextColor(getColor(R.color.text_primary))
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            addView(android.widget.ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = reviewPercent
+                contentDescription = "Ocenjeno $reviewPercent procenata snimaka"
+            }, LinearLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(-1, -2))
         clipList.addView(TextView(this).apply {
             text = "Personal AI · eksperimentalna personalizacija\n" +
                 "Status: ${if (settings.adaptiveDetection) "Uključeno" else "Isključeno"}\n" +
