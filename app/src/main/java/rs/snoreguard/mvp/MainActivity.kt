@@ -1354,13 +1354,18 @@ class MainActivity : Activity() {
     private fun showSavedClips() {
         val clips = clipStore.list()
         clipCountText.text = if (clips.isEmpty()) {
-            "Nema snimaka. Uključi opciju čuvanja zvuka pre noćnog praćenja."
+            if (settings.saveSnoreClips) {
+                "Nema sačuvanih snimaka. Čuvanje je uključeno za sledeću sesiju. " +
+                    "Test hrkanja ne čuva zvuk. Ako je noćno praćenje završeno, proveri dijagnostiku ispod."
+            } else {
+                "Nema snimaka. Čuvanje zvuka je isključeno. Uključi ga u Podešavanjima pre početka nove sesije."
+            }
         } else {
             val reviewed = clips.count { it.label != ClipLabel.UNREVIEWED }
             "Sačuvano: ${clips.size} WAV snimaka • ocenjeno: $reviewed. " +
                 "Dodirni snimak za slušanje, ocenu ili belešku."
         }
-        clipCountText.append("\nDijagnostika od uvođenja RC7: " + clipStore.captureDiagnostics())
+        clipCountText.append("\n\nDijagnostika čuvanja (kumulativno, ne samo poslednja noć):\n" + clipStore.captureDiagnostics())
         val signature = settings.adaptiveDetection.toString() + "|" + clipFilter + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
