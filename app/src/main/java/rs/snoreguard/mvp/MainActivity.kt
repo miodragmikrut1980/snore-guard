@@ -997,6 +997,7 @@ class MainActivity : Activity() {
                 "Promenjene odluke: $changed / $evaluated ($changeRate)\n" +
                 "Bazne pozitivne odluke promenjene u negativne: $rejected\n" +
                 "Bazne negativne odluke promenjene u pozitivne: $added\n" +
+                "Sesije sa aktivnim profilom (najmanje 2 primera): ${on.count { it.examples >= 2 }} / ${on.size}\n" +
                 "Najviše korišćenih ocenjenih primera: ${on.maxOfOrNull { it.examples } ?: 0}\n" +
                 "Ovo su promene odluke AI prozora, ne potvrđene greške ili sprečeni alarmi. Tačnost zavisi od proverenih snimaka."
     }
