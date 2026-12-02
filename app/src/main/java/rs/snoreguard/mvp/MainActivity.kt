@@ -985,6 +985,8 @@ class MainActivity : Activity() {
         val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
         val on = stats.filter { it.enabled }
         val off = stats.size - on.size
+        val offEvaluated = stats.filterNot { it.enabled }.sumOf { it.evaluated.toLong() }
+        val readyEvaluated = on.filter { it.examples >= 2 }.sumOf { it.evaluated.toLong() }
         val evaluated = on.sumOf { it.evaluated.toLong() }
         val rejected = on.sumOf { it.rejected.toLong() }
         val added = on.sumOf { it.added.toLong() }
@@ -994,6 +996,8 @@ class MainActivity : Activity() {
             if (stats.isEmpty()) "Podaci o promenama odluka dostupni su od v0.10.4, nakon nove noćne sesije."
             else "Sesije: ${on.size} sa adaptacijom, $off bez adaptacije; ${rows.size - stats.size} bez merenja.\n" +
                 "Analizirano AI prozora sa adaptacijom: $evaluated\n" +
+                "Bez adaptacije: $offEvaluated AI prozora\n" +
+                "Sa najmanje 2 primera: $readyEvaluated AI prozora\n" +
                 "Promenjene odluke: $changed / $evaluated ($changeRate)\n" +
                 "Bazne pozitivne odluke promenjene u negativne: $rejected\n" +
                 "Bazne negativne odluke promenjene u pozitivne: $added\n" +
