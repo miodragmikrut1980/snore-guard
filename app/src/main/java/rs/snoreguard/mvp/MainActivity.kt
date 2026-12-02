@@ -707,8 +707,8 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.fullImportButton).isEnabled =
             !fullBackupBusy && !running
         status.text = when {
-            testing -> "Test mikrofona"
-            running -> "Praćenje je aktivno"
+            testing -> "● Test mikrofona"
+            running -> "● Praćenje je aktivno"
             else -> "Spremno za praćenje"
         }
         findViewById<TextView>(R.id.monitorSchedule).text =
@@ -752,7 +752,9 @@ class MainActivity : Activity() {
             } else if (active.optBoolean("modelActive")) {
                 "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
+            confidence.setTypeface(android.graphics.Typeface.DEFAULT, if (age > 30_000L) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         } else {
+            confidence.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
             confidence.text = "YAMNet • lokalna obrada; WAV snimci samo ako je opcija uključena"
         }
         showStats(latest, active != null)
@@ -788,7 +790,11 @@ class MainActivity : Activity() {
             return
         }
         val begin = item.optLong("start")
-        sessionTime.text = (if (active) "Aktivno od " else "Poslednja sesija ") + dateFormat.format(Date(begin))
+        val end = if (active) System.currentTimeMillis() else item.optLong("end", begin)
+        val elapsed = (end - begin).coerceAtLeast(0L) / 1000L
+        val elapsedLabel = String.format(Locale.ROOT, "%02d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60)
+        sessionTime.text = if (active) "Trajanje praćenja  •  $elapsedLabel\nPočetak: " + dateFormat.format(Date(begin))
+            else "Poslednja sesija  •  $elapsedLabel\n" + dateFormat.format(Date(begin))
         val newDetector = item.optString("detectorVersion") == "breaths_v1"
         val episodeTitle = if (newDetector) "Prepoznati pojedinačni hrkaji" else "Epizode hrkanja (stara detekcija)"
         episodeStats.text = "$episodeTitle: ${item.optInt("episodes")}"
