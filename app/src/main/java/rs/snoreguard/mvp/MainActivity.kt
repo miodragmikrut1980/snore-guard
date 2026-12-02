@@ -1027,7 +1027,23 @@ class MainActivity : Activity() {
         val added = on.sumOf { it.added.toLong() }
         val changed = rejected + added
         val changeRate = if (evaluated > 0) String.format(Locale.ROOT, "%.2f%%", changed * 100.0 / evaluated) else "—"
-        findViewById<TextView>(R.id.adaptiveInsightsSummary).text =
+        val adaptiveSummary = findViewById<TextView>(R.id.adaptiveInsightsSummary)
+        val adaptiveParent = adaptiveSummary.parent as? LinearLayout
+        if (adaptiveParent != null) {
+            val adaptiveTag = "rc13_adaptive_overview"
+            val adaptiveOverview = adaptiveParent.findViewWithTag<MorningOverviewView>(adaptiveTag)
+                ?: MorningOverviewView(this).apply {
+                    tag = adaptiveTag
+                    adaptiveParent.addView(this, adaptiveParent.indexOfChild(adaptiveSummary))
+                }
+            adaptiveOverview.render(if (stats.isEmpty()) emptyList() else listOf(
+                changeRate to "Promenjene AI odluke",
+                rejected.toString() to "Odbačene pozitivne odluke",
+                added.toString() to "Dodatne pozitivne odluke",
+                "${on.count { it.examples >= 2 }}/${on.size}" to "Sesije sa najmanje 2 primera"
+            ))
+        }
+        adaptiveSummary.text =
             if (stats.isEmpty()) "Podaci o promenama odluka dostupni su od v0.10.4, nakon nove noćne sesije."
             else "Sesije: ${on.size} sa adaptacijom, $off bez adaptacije; ${rows.size - stats.size} bez merenja.\n" +
                 "Analizirano AI prozora sa adaptacijom: $evaluated\n" +
