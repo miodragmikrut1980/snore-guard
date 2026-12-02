@@ -127,6 +127,7 @@ class SnoreClipStore(context: Context) {
         val fileName = "snore_" + datePart + "_" +
             UUID.randomUUID().toString().replace("-", "") + ".wav"
         val previous = list()
+        check(!prefs.contains("pending_capture")) { "Previous WAV recovery is pending; free a clip slot first" }
         val dest = File(dir, fileName)
         val temp = File(dir, fileName + ".tmp")
         try {
