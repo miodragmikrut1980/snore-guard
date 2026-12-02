@@ -921,6 +921,11 @@ class MainActivity : Activity() {
             val sec = kotlin.math.round(it).toLong()
             "${sec / 60} min ${sec % 60} s"
         } ?: "—"
+        val timings = selected.mapNotNull { it.response.timing }.filter { it.returns > 0 }
+        val shortestQuiet = timings.minOfOrNull { it.minQuietMs }?.div(1000.0)
+        val longestQuiet = timings.maxOfOrNull { it.maxQuietMs }?.div(1000.0)
+        val completedTiming = s.measuredReturns + s.noReturn10m
+        val noReturnRate = if (completedTiming > 0) 100.0 * s.noReturn10m / completedTiming else null
         val totalSeries = s.assessed.toLong() + s.inconclusive + s.pending
         val assessedRate = if (totalSeries > 0) 100.0 * s.assessed / totalSeries else null
         val notSettled = (s.assessed - s.settled).coerceAtLeast(0)
@@ -934,7 +939,9 @@ class MainActivity : Activity() {
             "Obuhvat procene: ${pct(assessedRate)} (${s.assessed}/$totalSeries serija)\n" +
             "Bez povratka do 60 s od alarma: ${pct(s.quietPercent)}\n" +
             "Prosečno trajanje tišine do povratka: ${duration(s.meanQuietSeconds)} (${s.measuredReturns} izmerenih povrataka)\n" +
-            "Bez povratka tokom 10 min: ${s.noReturn10m}\n" +
+            "Najkraća / najduža izmerena tišina: ${duration(shortestQuiet)} / ${duration(longestQuiet)}\n" +
+            "Bez povratka tokom 10 min: ${s.noReturn10m}/$completedTiming (${pct(noReturnRate)})\n" +
+            "Prosek i raspon obuhvataju samo izmerene povratke; procenat od 10 min samo završena praćenja.\n" +
             "Neprocenjene serije: ${s.inconclusive + s.pending}; prekinuta/nepotpuna praćenja povratka: ${s.interrupted+s.timingPending}\n" +
             "Promena: $difference\n\n" +
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
