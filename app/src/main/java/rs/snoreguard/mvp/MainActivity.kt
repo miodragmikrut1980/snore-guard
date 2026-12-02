@@ -982,6 +982,29 @@ class MainActivity : Activity() {
         }, primaryMax = 100.0)
         val rows = history.filter { !it.optBoolean("isTest") && it.optLong("start") in from..now &&
             it.optString("sensitivity") == sensitivity }
+        fun rateSummary(enabled: Boolean): String {
+            var hours = 0.0
+            var events = 0L
+            var alarms = 0L
+            var count = 0
+            for (row in rows) {
+                val adaptive = AdaptiveDecisionStats.read(row) ?: continue
+                if (adaptive.enabled != enabled || (enabled && adaptive.examples < 2)) continue
+                if (row.optString("detectorVersion") != "breaths_v1" || !row.has("episodes") || !row.has("alerts")) continue
+                val metrics = NightReport.metrics(row) ?: continue
+                if (!metrics.analysedHours.isFinite() || metrics.analysedHours <= 0.0) continue
+                val e = row.optInt("episodes", -1)
+                val a = row.optInt("alerts", -1)
+                if (e < 0 || a < 0) continue
+                hours += metrics.analysedHours
+                events += e
+                alarms += a
+                count++
+            }
+            return if (hours <= 0.0) "Nema uporedivih podataka" else
+                String.format(Locale.ROOT, "%.1f hrkaja/h · %.1f serija alarma/h (%d sesija, %.1f h analize)",
+                    events / hours, alarms / hours, count, hours)
+        }
         val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
         val on = stats.filter { it.enabled }
         val off = stats.size - on.size
@@ -1003,7 +1026,8 @@ class MainActivity : Activity() {
                 "Bazne negativne odluke promenjene u pozitivne: $added\n" +
                 "Sesije sa aktivnim profilom (najmanje 2 primera): ${on.count { it.examples >= 2 }} / ${on.size}\n" +
                 "Najviše korišćenih ocenjenih primera: ${on.maxOfOrNull { it.examples } ?: 0}\n" +
-                "Ovo su promene odluke AI prozora, ne potvrđene greške ili sprečeni alarmi. Tačnost zavisi od proverenih snimaka."
+                "Sa profilom: ${rateSummary(true)}\nBez adaptacije: ${rateSummary(false)}\n" +
+                "Poređenje je opisno, ne dokazuje efekat personalizacije. Ovo su promene odluke AI prozora, ne potvrđene greške ili sprečeni alarmi."
     }
 
     private fun showHourlyClips(clips: List<SnoreClip>) {
