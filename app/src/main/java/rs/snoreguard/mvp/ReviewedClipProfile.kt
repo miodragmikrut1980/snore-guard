@@ -44,8 +44,12 @@ object ReviewedClipProfile {
                     val scores = classify(samples.copyOfRange(offset, offset + YamnetSnoreDetector.SAMPLES))
                     require(scores.size == 521)
                     val score = scores[YamnetSnoreDetector.SNORE_INDEX]
-                    if (score > bestScore && scores.any { it > 0f } && scores.all { it.isFinite() && it in 0f..1f }) {
-                        bestScore = score
+                    // For zero-snore negatives, prefer the strongest identifiable sound
+                    // rather than an arbitrary first window (e.g. background noise).
+                    val rank = if (score == 0f && clip.label == ClipLabel.FALSE_ALARM)
+                        -1f + (scores.maxOrNull() ?: 0f) * 0.5f else score
+                    if (rank > bestScore && scores.any { it > 0f } && scores.all { it.isFinite() && it in 0f..1f }) {
+                        bestScore = rank
                         best = scores.copyOf()
                     }
                     offset += SnoreClipStore.SAMPLE_RATE
