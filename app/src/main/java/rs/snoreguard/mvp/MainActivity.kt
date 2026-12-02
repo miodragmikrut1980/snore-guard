@@ -921,12 +921,17 @@ class MainActivity : Activity() {
             val sec = kotlin.math.round(it).toLong()
             "${sec / 60} min ${sec % 60} s"
         } ?: "—"
+        val totalSeries = s.assessed.toLong() + s.inconclusive + s.pending
+        val assessedRate = if (totalSeries > 0) 100.0 * s.assessed / totalSeries else null
+        val notSettled = (s.assessed - s.settled).coerceAtLeast(0)
         val difference = if (s.settledPercent != null && previous.settledPercent != null)
             NightReport.decimal(s.settledPercent!! - previous.settledPercent!!) + " procentnih poena"
             else "Nema uporedivog prethodnog perioda"
         findViewById<TextView>(R.id.alarmInsightsSummary).text =
             "$trendDays dana · ${s.sessions} sesija sa podacima\n" +
             "Smirivanje u prvih 30 s: ${pct(s.settledPercent)} (${s.settled}/${s.assessed})\n" +
+            "Bez smirivanja u prvih 30 s: $notSettled\n" +
+            "Obuhvat procene: ${pct(assessedRate)} (${s.assessed}/$totalSeries serija)\n" +
             "Bez povratka do 60 s od alarma: ${pct(s.quietPercent)}\n" +
             "Prosečno trajanje tišine do povratka: ${duration(s.meanQuietSeconds)} (${s.measuredReturns} izmerenih povrataka)\n" +
             "Bez povratka tokom 10 min: ${s.noReturn10m}\n" +
@@ -946,7 +951,7 @@ class MainActivity : Activity() {
             pct(s.settledPercent) to "Smirivanje nakon alarma",
             pct(s.quietPercent) to "Bez povratka do 60 s",
             duration(s.meanQuietSeconds) to "Prosečna tišina do povratka",
-            "${s.settled}/${s.assessed}" to "Smirene / procenjene serije"
+            " ${pct(assessedRate)}".trim() to "Obuhvat procene alarma"
         ))
         val nightly = selected.groupBy {
             java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
