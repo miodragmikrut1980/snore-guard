@@ -923,7 +923,7 @@ class MainActivity : Activity() {
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
             "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
         val nightly = selected.groupBy {
-            SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date(it.start))
+            java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
         }.toSortedMap().entries.toList().takeLast(14)
         val comparison = findViewById<AnalyticsRowsView>(R.id.alarmModeComparison)
         val parent = comparison.parent as LinearLayout
@@ -953,7 +953,7 @@ class MainActivity : Activity() {
             AnalyticsRowsView.Row("$mode · $smart", r.settledPercent,
                 "Smirivanje: ${pct(r.settledPercent)} (${r.settled}/${r.assessed})",
                 secondaryLabel = "Prosečna tišina: ${duration(r.meanQuietSeconds)} · ${r.measuredReturns} povrataka")
-        })
+        }, primaryMax = 100.0)
         val rows = history.filter { !it.optBoolean("isTest") && it.optLong("start") in from..now &&
             it.optString("sensitivity") == sensitivity }
         val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
