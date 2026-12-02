@@ -57,14 +57,14 @@
             <TextView android:id="@+id/sessionTime" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Nema aktivnog praćenja" android:textColor="@color/text_primary" android:textSize="24sp" android:textStyle="bold" />
             <TextView android:id="@+id/episodeStats" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Epizode hrkanja: 0" android:layout_marginTop="10dp"
-                android:textColor="@color/text_primary" android:textSize="16sp" />
+                android:text="Epizode hrkanja: 0" android:layout_marginTop="10dp" android:background="@drawable/bg_secondary" android:padding="14dp"
+                android:textColor="@color/text_primary" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
             <TextView android:id="@+id/snoreStats" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Procenjeno hrkanje: 0 min" android:layout_marginTop="8dp"
-                android:textColor="@color/text_primary" android:textSize="16sp" />
+                android:text="Procenjeno hrkanje: 0 min" android:layout_marginTop="10dp" android:background="@drawable/bg_secondary" android:padding="14dp"
+                android:textColor="@color/text_primary" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
             <TextView android:id="@+id/alertStats" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Serije alarma: 0 • Obaveštenja: 0" android:layout_marginTop="8dp"
-                android:textColor="@color/text_primary" android:textSize="16sp" />
+                android:text="Serije alarma: 0 • Obaveštenja: 0" android:layout_marginTop="10dp" android:background="@drawable/bg_secondary" android:padding="14dp"
+                android:textColor="@color/text_primary" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>
 
         <TextView android:id="@+id/setupStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
