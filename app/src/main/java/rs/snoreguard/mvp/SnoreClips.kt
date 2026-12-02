@@ -117,7 +117,13 @@ class SnoreClipStore(context: Context) {
                 }
                 out.fd.sync()
             }
+            check(temp.length() == 44L + length * 2L) { "Incomplete WAV file" }
+            val expectedHeader = wavHeader(length)
+            val actualHeader = ByteArray(expectedHeader.size)
+            java.io.DataInputStream(temp.inputStream()).use { it.readFully(actualHeader) }
+            check(actualHeader.contentEquals(expectedHeader)) { "Invalid WAV header" }
             check(temp.renameTo(dest)) { "Cannot finalize WAV file" }
+            check(dest.isFile && dest.length() == 44L + length * 2L) { "Final WAV file is incomplete" }
             val newClip = SnoreClip(fileName, recordedAt, length * 1000L / SAMPLE_RATE, dest.length())
             val previous = list()
             val retained = (listOf(newClip) + previous).take(MAX_STORED_CLIPS)
