@@ -786,7 +786,7 @@ class MainActivity : Activity() {
             sessionTime.text = "Još nema praćenja"
             episodeStats.text = "Epizode hrkanja: 0"
             snoreStats.text = "Procenjeno hrkanje: 0 s"
-            alertStats.text = "Serije alarma: 0 • Obaveštenja: 0"
+            alertStats.text = "Serije alarma: 0 · Predato Androidu: 0"
             return
         }
         val begin = item.optLong("start")
@@ -800,7 +800,13 @@ class MainActivity : Activity() {
         episodeStats.text = "$episodeTitle: ${item.optInt("episodes")}"
         val seconds = (item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 1_000L).toInt()
         snoreStats.text = "Procenjeno hrkanje: ${seconds / 60} min ${seconds % 60} s"
-        alertStats.text = "Serije alarma: ${item.optInt("alerts")} • Obaveštenja: ${item.optInt("notifications", item.optInt("alerts"))}"
+        val postedLabel = if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato"
+        val reliability = item.optJSONObject("reliabilityV1")
+        val deliveryDetails = reliability?.let {
+            "\nBlokirana: ${it.optInt("blocked")} · Greške slanja: ${it.optInt("sendErrors")}"
+        } ?: "\nDetalji slanja nisu dostupni."
+        alertStats.text = "Serije alarma: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
+            deliveryDetails + "\nVibracija sata nije automatski potvrđena."
     }
 
     private fun showDiagnostics(item: JSONObject?, active: Boolean) {
