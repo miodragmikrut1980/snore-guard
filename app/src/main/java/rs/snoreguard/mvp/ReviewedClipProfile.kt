@@ -38,13 +38,13 @@ object ReviewedClipProfile {
                 val samples = readPreRoll(file)
                 if (samples == null) { unreadable++; continue }
                 var best: FloatArray? = null
-                var bestScore = 0f
+                var bestScore = Float.NEGATIVE_INFINITY
                 var offset = 0
                 while (offset + YamnetSnoreDetector.SAMPLES <= samples.size && keepGoing()) {
                     val scores = classify(samples.copyOfRange(offset, offset + YamnetSnoreDetector.SAMPLES))
                     require(scores.size == 521)
                     val score = scores[YamnetSnoreDetector.SNORE_INDEX]
-                    if (score > bestScore && scores.all { it.isFinite() && it in 0f..1f }) {
+                    if (score > bestScore && scores.any { it > 0f } && scores.all { it.isFinite() && it in 0f..1f }) {
                         bestScore = score
                         best = scores.copyOf()
                     }
