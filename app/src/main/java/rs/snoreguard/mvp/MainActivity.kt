@@ -928,6 +928,20 @@ class MainActivity : Activity() {
             "Promena: $difference\n\n" +
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
             "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
+        val summaryView = findViewById<TextView>(R.id.alarmInsightsSummary)
+        val summaryParent = summaryView.parent as LinearLayout
+        val overviewTag = "rc10_alarm_overview"
+        val overview = summaryParent.findViewWithTag<MorningOverviewView>(overviewTag)
+            ?: MorningOverviewView(this).apply {
+                tag = overviewTag
+                summaryParent.addView(this, summaryParent.indexOfChild(summaryView))
+            }
+        overview.render(if (selected.isEmpty()) emptyList() else listOf(
+            pct(s.settledPercent) to "Smirivanje nakon alarma",
+            pct(s.quietPercent) to "Bez povratka do 60 s",
+            duration(s.meanQuietSeconds) to "Prosečna tišina do povratka",
+            "${s.settled}/${s.assessed}" to "Smirene / procenjene serije"
+        ))
         val nightly = selected.groupBy {
             java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
         }.toSortedMap().entries.toList().takeLast(14)
