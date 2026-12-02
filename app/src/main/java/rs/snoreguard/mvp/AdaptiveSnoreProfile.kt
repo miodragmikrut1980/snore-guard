@@ -18,7 +18,7 @@ class AdaptiveSnoreProfile(private val examples: List<Example>) {
         // veto adaptation; two supporting clips are still required.
         return when {
             negative.second >= 0.92 && negative.second - positive.first >= 0.08 ->
-                (baseline + 0.12f).coerceAtMost(1f)
+                (baseline + (0.04f + 0.08f * ((negative.second - 0.92) / 0.08).coerceIn(0.0, 1.0).toFloat())).coerceAtMost(1f)
             positive.second >= 0.92 && positive.second - negative.first >= 0.08 ->
                 (baseline - 0.04f).coerceAtLeast(minOf(baseline,0.05f))
             else -> baseline
