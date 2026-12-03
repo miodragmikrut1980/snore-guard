@@ -958,7 +958,11 @@ class MainActivity : Activity() {
             pct(s.settledPercent) to "Smirivanje nakon alarma",
             pct(s.quietPercent) to "Bez povratka do 60 s",
             duration(s.meanQuietSeconds) to "Prosečna tišina do povratka",
-            " ${pct(assessedRate)}".trim() to "Obuhvat procene alarma"
+            pct(assessedRate) to "Obuhvat procene alarma",
+            pct(noReturnRate) to "Bez povratka tokom 10 min",
+            duration(shortestQuiet) to "Najkraća izmerena tišina",
+            duration(longestQuiet) to "Najduža izmerena tišina",
+            completedTiming.toString() to "Završena praćenja povratka"
         ))
         val nightly = selected.groupBy {
             java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
