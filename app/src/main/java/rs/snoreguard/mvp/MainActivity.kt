@@ -933,19 +933,15 @@ class MainActivity : Activity() {
             NightReport.decimal(s.settledPercent!! - previous.settledPercent!!) + " procentnih poena"
             else "Nema uporedivog prethodnog perioda"
         findViewById<TextView>(R.id.alarmInsightsSummary).text =
-            "$trendDays dana · ${s.sessions} sesija sa podacima\n" +
-            "Smirivanje u prvih 30 s: ${pct(s.settledPercent)} (${s.settled}/${s.assessed})\n" +
-            "Bez smirivanja u prvih 30 s: $notSettled\n" +
-            "Obuhvat procene: ${pct(assessedRate)} (${s.assessed}/$totalSeries serija)\n" +
-            "Bez povratka do 60 s od alarma: ${pct(s.quietPercent)}\n" +
-            "Prosečno trajanje tišine do povratka: ${duration(s.meanQuietSeconds)} (${s.measuredReturns} izmerenih povrataka)\n" +
-            "Najkraća / najduža izmerena tišina: ${duration(shortestQuiet)} / ${duration(longestQuiet)}\n" +
-            "Bez povratka tokom 10 min: ${s.noReturn10m}/$completedTiming (${pct(noReturnRate)})\n" +
-            "Prosek i raspon obuhvataju samo izmerene povratke; procenat od 10 min samo završena praćenja.\n" +
-            "Neprocenjene serije: ${s.inconclusive + s.pending}; prekinuta/nepotpuna praćenja povratka: ${s.interrupted+s.timingPending}\n" +
+            "$trendDays dana · ${s.sessions} sesija sa podacima\n\n" +
+            "Efikasnost alarma\n" +
+            "Smirivanje: ${s.settled}/${s.assessed} procenjenih serija · bez smirivanja: $notSettled\n" +
             "Promena: $difference\n\n" +
+            "Ponovno hrkanje\n" +
+            "Izmereni povratci: ${s.measuredReturns} · bez povratka tokom 10 min: ${s.noReturn10m}/$completedTiming\n" +
+            "Neprocenjene serije: ${s.inconclusive + s.pending}; nepotpuna praćenja: ${s.interrupted+s.timingPending}\n\n" +
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
-            "Smirivanje znači ≥10 s bez detekcije, u prvih 30 s. Stopa je među procenjenim serijama; vibracija sata i uzročni efekat nisu potvrđeni."
+            "Smirivanje znači ≥10 s bez detekcije u prvih 30 s. Prosek i raspon obuhvataju samo izmerene povratke; stopa od 10 min samo završena praćenja. Vibracija sata i uzročni efekat nisu potvrđeni."
         val summaryView = findViewById<TextView>(R.id.alarmInsightsSummary)
         val summaryParent = summaryView.parent as LinearLayout
         val overviewTag = "rc10_alarm_overview"
