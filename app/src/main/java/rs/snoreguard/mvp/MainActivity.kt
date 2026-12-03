@@ -2100,18 +2100,44 @@ class MainActivity : Activity() {
             val pad = (20 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad, pad, pad)
         }
+        fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+        fun color(id: Int) = getColor(id)
+        fun rounded(fill: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radius).toFloat()
+        }
+        fun heading(value: String, size: Float, bold: Boolean = false) {
+            content.addView(TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color(R.color.text_primary))
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(0, dp(6), 0, dp(6))
+            })
+        }
         fun row(label: String, action: () -> Unit) {
             content.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
+                gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
+                textSize = 15f
+                minHeight = dp(54)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                setTextColor(color(R.color.text_primary))
+                background = rounded(color(R.color.bg_secondary), 14)
                 setOnClickListener { permissionCenter?.dismiss(); action() }
-            })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
         fun mark(ok: Boolean) = if (ok) "✓" else "○"
-        content.addView(TextView(this).apply {
-            text = "${listOf(mic, alarm, battery).count { it }} / 3 Android provere završene"
-            textSize = 17f
-        })
+        val completed = listOf(mic, alarm, battery).count { it }
+        heading("Spremni za mirnu noć?", 24f, true)
+        heading("Podesite mikrofon, alarm i rad u pozadini za noćno praćenje.", 15f)
+        heading("Napredak podešavanja · $completed od 3", 14f, true)
+        content.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 3
+            progress = completed
+            contentDescription = "$completed od 3 Android provere završene"
+        }, LinearLayout.LayoutParams(-1, dp(12)).apply { bottomMargin = dp(16) })
         fun next() {
             when {
                 missingCorePermissions().isNotEmpty() -> requestSetupPermissions(missingCorePermissions())
@@ -2121,17 +2147,18 @@ class MainActivity : Activity() {
             }
         }
         row(if (mic && alarm && battery) "✓ Android dozvole spremne" else "Podesi sve potrebne dozvole") { next() }
-        row("${mark(mic)} Mikrofon") {
+        row("${mark(mic)} Mikrofon · detekcija hrkanja") {
             if (!mic)
                 requestSetupPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
             else openPermissionSettings(appDetails)
         }
-        row("${mark(alarm)} Obaveštenja i alarm") {
+        row("${mark(alarm)} Obaveštenja · alarm na satu") {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestSetupPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             else openPermissionSettings(notificationSettings)
         }
-        row("${mark(battery)} Rad u pozadini") { openPermissionSettings(batterySettings) }
+        row("${mark(battery)} Rad u pozadini · noćno praćenje") { openPermissionSettings(batterySettings) }
+        heading("Dodatna podešavanja", 16f, true)
         row("Xiaomi / HyperOS · automatsko pokretanje") {
             openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         }
@@ -2150,8 +2177,7 @@ class MainActivity : Activity() {
             else { toast("Integracija zahteva Android 14 ili noviji."); showSetupGuide() }
         }
         val scroll = android.widget.ScrollView(this).apply { addView(content) }
-        permissionCenter = AlertDialog.Builder(this).setTitle("Centar za dozvole")
-            .setView(scroll).setNegativeButton("Zatvori", null).show()
+        permissionCenter = AlertDialog.Builder(this).setView(scroll).setNegativeButton("Podesi kasnije", null).show()
     }
 
     private fun evaluateReadiness(): String {
