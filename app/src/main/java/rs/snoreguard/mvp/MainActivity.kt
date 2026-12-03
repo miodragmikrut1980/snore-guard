@@ -2115,7 +2115,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(6), 0, dp(6))
             })
         }
-        fun row(label: String, action: () -> Unit) {
+        fun row(label: String, primary: Boolean = false, action: () -> Unit) {
             content.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
@@ -2123,8 +2123,12 @@ class MainActivity : Activity() {
                 textSize = 15f
                 minHeight = dp(54)
                 setPadding(dp(16), dp(10), dp(16), dp(10))
-                setTextColor(color(R.color.text_primary))
-                background = rounded(color(R.color.bg_secondary), 14)
+                setTextColor(color(if (primary) R.color.button_text else R.color.text_primary))
+                backgroundTintList = null
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(color(R.color.ripple)),
+                    rounded(color(if (primary) R.color.primary else R.color.background), 14), null)
+                if (primary) gravity = android.view.Gravity.CENTER
                 setOnClickListener { permissionCenter?.dismiss(); action() }
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
@@ -2146,7 +2150,7 @@ class MainActivity : Activity() {
                 else -> permissionCenter?.dismiss()
             }
         }
-        row(if (mic && alarm && battery) "✓ Android dozvole spremne" else "Podesi sve potrebne dozvole") { next() }
+        row(if (completed == 3) "Završi podešavanje" else if (!mic) "Dozvoli mikrofon" else if (!alarm) "Podesi obaveštenja" else "Podesi rad u pozadini", primary = true) { next() }
         row("${mark(mic)} Mikrofon · detekcija hrkanja") {
             if (!mic)
                 requestSetupPermissions(arrayOf(Manifest.permission.RECORD_AUDIO))
@@ -2158,7 +2162,7 @@ class MainActivity : Activity() {
             else openPermissionSettings(notificationSettings)
         }
         row("${mark(battery)} Rad u pozadini · noćno praćenje") { openPermissionSettings(batterySettings) }
-        heading("Dodatna podešavanja", 16f, true)
+        heading("Sat i dodatne opcije", 16f, true)
         row("Xiaomi / HyperOS · automatsko pokretanje") {
             openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         }
@@ -2176,8 +2180,11 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 34) openPermissionSettings(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
             else { toast("Integracija zahteva Android 14 ili noviji."); showSetupGuide() }
         }
-        val scroll = android.widget.ScrollView(this).apply { addView(content) }
-        permissionCenter = AlertDialog.Builder(this).setView(scroll).setNegativeButton("Podesi kasnije", null).show()
+        val scroll = android.widget.ScrollView(this).apply {
+            background = rounded(color(R.color.card), 24)
+            addView(content)
+        }
+        permissionCenter = AlertDialog.Builder(this).setView(scroll).setNegativeButton(if (completed == 3) "Zatvori" else "Podesi kasnije", null).show()
     }
 
     private fun evaluateReadiness(): String {
