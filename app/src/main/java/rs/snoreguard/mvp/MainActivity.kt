@@ -712,7 +712,7 @@ class MainActivity : Activity() {
             else -> "Spremno za praćenje"
         }
         findViewById<TextView>(R.id.monitorSchedule).text =
-            "NOĆNI RASPORED  ·  " + Settings.timeLabel(settings.windowStartMinutes) + " – " + Settings.timeLabel(settings.windowEndMinutes)
+            (if (testing) "TEST MIKROFONA · nezavisno od rasporeda" else "NOĆNI RASPORED  ·  " + Settings.timeLabel(settings.windowStartMinutes) + " – " + Settings.timeLabel(settings.windowEndMinutes))
         status.setTextColor(getColor(if(running) R.color.primary else R.color.text_primary))
         if (!running) testStopRequested = false
         snoreTestButton.isEnabled = (!running || (testing && !testStopRequested)) &&
@@ -732,9 +732,8 @@ class MainActivity : Activity() {
         description.text = if (testing) {
             "AI proverava mikrofon i prepoznavanje hrkanja u probnom režimu."
         } else if (running) {
-            "AI radi do " + Settings.timeLabel(settings.windowEndMinutes) +
-                ". Promene rasporeda važe pri sledećem pokretanju."
-        } else "Ručno pokreni praćenje tokom izabranog intervala. Test može bilo kada."
+            "Praćenje je u toku. Obrada zvuka je lokalna. Promene rasporeda važe pri sledećem pokretanju."
+        } else "Pokreni noćno praćenje u izabranom intervalu. Test mikrofona je dostupan u bilo koje vreme."
 
         val active = store.active()
         val rows = records()
@@ -793,7 +792,7 @@ class MainActivity : Activity() {
         val end = if (active) System.currentTimeMillis() else item.optLong("end", begin)
         val elapsed = (end - begin).coerceAtLeast(0L) / 1000L
         val elapsedLabel = String.format(Locale.ROOT, "%02d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60)
-        sessionTime.text = if (active) "Trajanje praćenja  •  $elapsedLabel\nPočetak: " + dateFormat.format(Date(begin))
+        sessionTime.text = if (active) "$elapsedLabel\nPraćenje od: " + dateFormat.format(Date(begin))
             else "Poslednja sesija  •  $elapsedLabel\n" + dateFormat.format(Date(begin))
         val newDetector = item.optString("detectorVersion") == "breaths_v1"
         val episodeTitle = if (newDetector) "Prepoznati pojedinačni hrkaji" else "Epizode hrkanja (stara detekcija)"
