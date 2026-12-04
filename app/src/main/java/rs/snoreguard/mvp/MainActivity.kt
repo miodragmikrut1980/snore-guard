@@ -936,11 +936,11 @@ class MainActivity : Activity() {
             else "Nema uporedivog prethodnog perioda"
         findViewById<TextView>(R.id.alarmInsightsSummary).text =
             "$trendDays dana · ${s.sessions} sesija sa podacima\n\n" +
-            "Efikasnost alarma\n" +
+            "Kratkoročna reakcija (30–60 s)\n" +
             "Smirivanje: ${s.settled}/${s.assessed} procenjenih serija · bez smirivanja: $notSettled\n" +
             "Promena: $difference\n\n" +
-            "Ponovno hrkanje\n" +
-            "Izmereni povratci: ${s.measuredReturns} · bez povratka tokom 10 min: ${s.noReturn10m}/$completedTiming\n" +
+            "Dugotrajnija tišina (do 10 min)\n" +
+            "Ponovo detektovano hrkanje: ${s.measuredReturns} · bez povratka tokom 10 min: ${s.noReturn10m}/$completedTiming završenih praćenja\n" +
             "Neprocenjene serije: ${s.inconclusive + s.pending}; nepotpuna praćenja: ${s.interrupted+s.timingPending}\n\n" +
             "Preporuka: ${AlarmInsights.recommendation(selected)}\n\n" +
             "Smirivanje znači ≥10 s bez detekcije u prvih 30 s. Prosek i raspon obuhvataju samo izmerene povratke; stopa od 10 min samo završena praćenja. Vibracija sata i uzročni efekat nisu potvrđeni."
@@ -953,11 +953,11 @@ class MainActivity : Activity() {
                 summaryParent.addView(this, summaryParent.indexOfChild(summaryView))
             }
         overview.render(if (selected.isEmpty()) emptyList() else listOf(
-            pct(s.settledPercent) to "Smirivanje nakon alarma",
+            pct(s.settledPercent) to "Smirivanje u prvih 30 s",
             pct(s.quietPercent) to "Bez povratka do 60 s",
-            duration(s.meanQuietSeconds) to "Prosečna tišina do povratka",
-            pct(assessedRate) to "Obuhvat procene alarma",
             pct(noReturnRate) to "Bez povratka tokom 10 min",
+            duration(s.meanQuietSeconds) to "Prosek do izmerenog povratka",
+            pct(assessedRate) to "Obuhvat procene alarma",
             duration(shortestQuiet) to "Najkraća izmerena tišina",
             duration(longestQuiet) to "Najduža izmerena tišina",
             completedTiming.toString() to "Završena praćenja povratka"
