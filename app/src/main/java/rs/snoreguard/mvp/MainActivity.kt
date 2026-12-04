@@ -572,15 +572,18 @@ class MainActivity : Activity() {
         val metrics = latest?.let { NightReport.metrics(it) }
         val response = latest?.let { AlertResponseRecord.read(it) }
         findViewById<TextView>(R.id.morningSummary).text = latest?.let {
-            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end")))
+            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
+                "\nHrkanja i serije alarma nisu isto: jedna serija može obuhvatiti više hrkaja."
         } ?: "Još nema završene sesije."
         findViewById<MorningOverviewView>(R.id.morningOverview).render(if(latest==null) emptyList() else listOf(
             (latest?.optInt("episodes")?.toString() ?: "—") to
                 (if (latest?.optString("detectorVersion") == "breaths_v1") "Detektovani hrkaji" else "Detektovani događaji"),
             (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
+            (latest?.let { if (it.has("alerts")) it.optInt("alerts").toString() else "—" } ?: "—") to "Ukupno serija alarma",
+            (response?.assessed?.toString() ?: "—") to "Procenjene serije alarma",
             (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje nakon alarma",
             (metrics?.coverage?.let { NightReport.decimal(it*100) + "%" } ?: "—") to "Pokrivenost analize",
-            (response?.let { if (it.assessed > 0) "${it.settled}/${it.assessed}" else "—" } ?: "—") to "Smirene / procenjene serije alarma",
+            (response?.let { if (it.assessed > 0) "${it.settled}/${it.assessed}" else "—" } ?: "—") to "Smirene serije / procenjene serije",
             (response?.timing?.meanQuietSeconds?.let {
                 val seconds = kotlin.math.round(it).toLong()
                 "${seconds / 60}m ${seconds % 60}s"
