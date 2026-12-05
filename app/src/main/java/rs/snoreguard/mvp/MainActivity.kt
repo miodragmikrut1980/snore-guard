@@ -581,7 +581,9 @@ class MainActivity : Activity() {
             (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
             (latest?.let { if (it.has("alerts")) it.optInt("alerts").toString() else "—" } ?: "—") to "Ukupno serija alarma",
             (response?.assessed?.toString() ?: "—") to "Procenjene serije alarma",
-            (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje nakon alarma",
+            (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje u prvih 30 s",
+            (response?.let { if (it.assessed > 0) NightReport.decimal(100.0 * it.quiet / it.assessed) + "%" else "—" } ?: "—") to "Bez povratka do 60 s",
+            (response?.timing?.let { val completed = it.returns + it.noReturn10m; if (completed > 0) NightReport.decimal(100.0 * it.noReturn10m / completed) + "%" else "—" } ?: "—") to "Bez povratka tokom 10 min",
             (metrics?.coverage?.let { NightReport.decimal(it*100) + "%" } ?: "—") to "Pokrivenost analize",
             (response?.let { if (it.assessed > 0) "${it.settled}/${it.assessed}" else "—" } ?: "—") to "Smirene serije / procenjene serije",
             (response?.timing?.meanQuietSeconds?.let {
