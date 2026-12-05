@@ -52,6 +52,7 @@ class SessionStore(context: Context) {
             .put("windowEnd", windowEnd)
             .put("isTest", isTest)
             .put("episodes", 0)
+            .put("cooldownEpisodesV1", 0)
             .put("alerts", 0)
             .put("notifications", 0)
             .put("reliabilityV1", JSONObject()
@@ -84,6 +85,7 @@ class SessionStore(context: Context) {
             .put("lastUpdate", System.currentTimeMillis())
             .put("snoreFrames", engine.snoreFrames)
             .put("episodes", engine.episodes)
+            .put("cooldownEpisodesV1", engine.cooldownEpisodes)
             .put("alerts", engine.alerts)
             .put("lastScore", lastScore.toDouble())
             .put("modelActive", modelActive)
@@ -180,6 +182,13 @@ class SessionStore(context: Context) {
         active.put(key, SleepTimeline.append(active.optString(key), (timestamp-start)/1000L, limit))
     }
     private fun validateOffsets(obj: JSONObject) {
+        if (obj.has("cooldownEpisodesV1")) {
+            val count = (obj.opt("cooldownEpisodesV1") as? Number)?.toDouble()
+                ?: throw IllegalArgumentException("Neispravan broj hrkaja tokom pauze.")
+            require(count.isFinite() && count % 1.0 == 0.0 && count in 0.0..obj.optInt("episodes").toDouble()) {
+                "Neispravan broj hrkaja tokom pauze."
+            }
+        }
         val duration = (obj.optLong("end") - obj.optLong("start")) / 1000L
         listOf("eventOffsetsV1" to SleepTimeline.SNORE_LIMIT,
             "notificationOffsetsV1" to SleepTimeline.ALERT_LIMIT).forEach { (key, limit) ->
