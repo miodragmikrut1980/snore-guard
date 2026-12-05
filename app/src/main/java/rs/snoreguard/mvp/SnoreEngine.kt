@@ -21,6 +21,9 @@ class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
         private set
     var episodes: Int = 0
         private set
+    /** Distinct snore events inside the detector's alarm cooldown, not notification delivery. */
+    var cooldownEpisodes: Int = 0
+        private set
     var alerts: Int = 0
         private set
 
@@ -44,6 +47,9 @@ class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
         lastPositiveAt = elapsedMillis
         if (distinctEvent) {
             episodes++
+            if (lastAlertElapsed?.let { elapsedMillis - it in 0 until cooldownMillis } == true) {
+                cooldownEpisodes++
+            }
             recentSnoreStarts.addLast(elapsedMillis)
         }
 
