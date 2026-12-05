@@ -127,6 +127,7 @@ class SnoreClipStore(context: Context) {
         val fileName = "snore_" + datePart + "_" +
             UUID.randomUUID().toString().replace("-", "") + ".wav"
         val previous = list()
+        check(previous.count { it.label != ClipLabel.UNREVIEWED } < MAX_STORED_CLIPS) { "Sva mesta za snimke su zauzeta ocenjenim snimcima." }
         check(!prefs.contains("pending_capture")) { "Previous WAV recovery is pending; free a clip slot first" }
         val dest = File(dir, fileName)
         val temp = File(dir, fileName + ".tmp")
@@ -157,7 +158,9 @@ class SnoreClipStore(context: Context) {
             check(temp.renameTo(dest)) { "Cannot finalize WAV file" }
             check(dest.isFile && dest.length() == 44L + length * 2L) { "Final WAV file is incomplete" }
             val newClip = SnoreClip(fileName, recordedAt, length * 1000L / SAMPLE_RATE, dest.length())
-            val retained = (listOf(newClip) + previous).take(MAX_STORED_CLIPS)
+            val protected = previous.filter { it.label != ClipLabel.UNREVIEWED }
+            val retained = (protected + (listOf(newClip) + previous.filter { it.label == ClipLabel.UNREVIEWED })
+                .take(MAX_STORED_CLIPS - protected.size)).sortedByDescending { it.recordedAt }
             val array = JSONArray()
             for (clip in retained) {
                 array.put(JSONObject().put("filename", clip.filename)
