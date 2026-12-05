@@ -858,6 +858,26 @@ class MainActivity : Activity() {
                 sent?.toDouble(), sent?.let { "Poslata obaveštenja: $it" } ?: "Obaveštenja: nema podataka",
                 if (audio.isEmpty()) "" else "Snimci · ${audio.size}")
         }
+        // Use only persisted response outcomes; a returned outcome has no exact return timestamp.
+        val responseSeries = AlertResponseRecord.read(latest)?.series
+        val responseRows = responseSeries.orEmpty().filter { it.postedAt in start..end }
+        val responseByHour = responseRows.groupBy { NightTimelineData.hourOf(it.postedAt, zone) }
+        val timelineParent = hourlyChart.parent as LinearLayout
+        val responseTag = "rc17_hourly_response"
+        val responseChart = timelineParent.findViewWithTag<AnalyticsRowsView>(responseTag)
+            ?: AnalyticsRowsView(this).apply {
+                tag = responseTag
+                timelineParent.addView(this, timelineParent.indexOfChild(hourlyChart) + 1)
+            }
+        responseChart.render(if (responseSeries == null) emptyList() else hours.mapNotNull { hour ->
+            val recorded = responseByHour[hour].orEmpty()
+            if (recorded.isEmpty()) return@mapNotNull null
+            val returned = recorded.count { it.outcome == AlertResponseTracker.Outcome.RETURNED }
+            val quiet = recorded.count { it.outcome == AlertResponseTracker.Outcome.QUIET }
+            AnalyticsRowsView.Row("$hour:00 · reakcije na alarm", returned.toDouble(),
+                "Povratak hrkanja: $returned", quiet.toDouble(), "Bez povratka do 60 s: $quiet")
+        })
+        responseChart.visibility = if (responseRows.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         hourlyChart.render(rows) { index ->
             val audio = hours.getOrNull(index)?.let { byHour[it] }.orEmpty()
             if (audio.isNotEmpty()) showHourlyClips(audio)
@@ -865,7 +885,7 @@ class MainActivity : Activity() {
         hourlyDetails.text = if (latest == null) "Izaberi završenu sesiju."
             else "Hrkanja i obaveštenja prikazani su odvojeno. Dodirni dugme Snimci za taj sat. " +
                 "Nula znači da nema zabeleženog događaja, ne nužno da je ceo sat analiziran. " +
-                "Snimci su dostupni samo za sačuvane isečke."
+                "Snimci su dostupni samo za sačuvane isečke. Reakcije su grupisane po satu početka alarma, ne po tačnom trenutku povratka; prikazane su samo zabeležene reakcije."
         }
 
         if (sectionStates[R.id.trendsPanel] != true) return
