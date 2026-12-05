@@ -573,7 +573,8 @@ class MainActivity : Activity() {
         val response = latest?.let { AlertResponseRecord.read(it) }
         findViewById<TextView>(R.id.morningSummary).text = latest?.let {
             dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
-                "\nHrkanja i serije alarma nisu isto: jedna serija može obuhvatiti više hrkaja."
+                "\nHrkanja i serije alarma nisu isto: jedna serija može obuhvatiti više hrkaja." +
+                "\nHrkaji tokom pauze su deo ukupnog broja, ne dodatni hrkaji. Crtica znači da podatak nije zabeležen."
         } ?: "Još nema završene sesije."
         findViewById<MorningOverviewView>(R.id.morningOverview).render(if(latest==null) emptyList() else listOf(
             (latest?.optInt("episodes")?.toString() ?: "—") to
@@ -581,6 +582,7 @@ class MainActivity : Activity() {
             (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
             (latest?.let { if (it.has("alerts")) it.optInt("alerts").toString() else "—" } ?: "—") to "Ukupno serija alarma",
             (response?.assessed?.toString() ?: "—") to "Procenjene serije alarma",
+            (latest?.let { if (it.has("cooldownEpisodesV1")) it.optInt("cooldownEpisodesV1").toString() else "—" } ?: "—") to "Hrkaji tokom pauze alarma",
             (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje u prvih 30 s",
             (response?.let { if (it.assessed > 0) NightReport.decimal(100.0 * it.quiet / it.assessed) + "%" else "—" } ?: "—") to "Bez povratka do 60 s",
             (response?.timing?.let { val completed = it.returns + it.noReturn10m; if (completed > 0) NightReport.decimal(100.0 * it.noReturn10m / completed) + "%" else "—" } ?: "—") to "Bez povratka tokom 10 min",
