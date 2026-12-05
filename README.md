@@ -131,3 +131,15 @@ See INSTALACIJA.txt and docs/TEST_PLAN.md for details. Automatic night-only Vibe
 - Foreground microphone: https://developer.android.com/about/versions/14/changes/fgs-types-required
 
 Not a medical device, apnea detector, or treatment.
+
+## Sleep Intelligence roadmap (planned, not shipped)
+
+- Personal AI 2.0: optional review, at most five representative uncertain clips per day, local inference; validate confidence against held-out nights before presenting calibrated probabilities.
+- Sleep Timeline: align timestamped snore events, alarm series, recordings and available sleep data; distinguish monitoring duration from measured sleep.
+- Adaptive Alarm Engine: recommendations first, bounded user-approved changes only; distinguish notification emission from confirmed watch vibration and association from causality.
+- Health Fusion: optional Health Connect / Huawei data, source and coverage indicators, no fabricated missing measurements.
+- Breathing Insights: experimental acoustic patterns (quiet interval followed by gasp-like sound), signal quality and missing data checks; silence alone is not evidence of apnea. Optional timestamped SpO2 and pulse context. No AHI estimate, apnea diagnosis, medical alarm or reassurance from absence of flags. Validate against synchronized clinical reference before any clinical claims.
+- Snore Identity: optional local speaker/source discrimination with uncertainty and consent.
+- Lifestyle Insights and Doctor Report 2.0: optional tags, longitudinal associations, export of observations and limitations.
+
+Preserve application ID, historical records, existing alarm defaults and local processing. Each increment requires unit tests, UI smoke tests and versioned build; validate update signing separately.
