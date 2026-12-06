@@ -1,6 +1,7 @@
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -26,8 +27,8 @@ android {
         applicationId = "rs.snoreguard.mvp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 166
-        versionName = "1.0.0-rc.17"
+        versionCode = 167
+        versionName = "1.0.0-rc.18"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -69,7 +70,11 @@ val downloadYamnet by tasks.registering {
     outputs.file(modelFile)
     doLast {
         val dest = modelFile.get().asFile
-        if (dest.isFile && dest.length() > 3_000_000L) return@doLast
+        // Pinned model: the URL serves "latest", so a silent upstream change must fail the build.
+        val expectedSha256 = "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf"
+        fun sha256(file: File): String = MessageDigest.getInstance("SHA-256")
+            .digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        if (dest.isFile && sha256(dest) == expectedSha256) return@doLast
         dest.parentFile.mkdirs()
         val temporary = File(dest.parentFile, "yamnet.tflite.part")
         val url = "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/latest/yamnet.tflite"
@@ -84,6 +89,9 @@ val downloadYamnet by tasks.registering {
                 conn.inputStream.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
             } finally { conn.disconnect() }
             check(temporary.length() > 3_000_000L) { "YAMNet model download incomplete: ${temporary.length()} B" }
+            val actual = sha256(temporary)
+            check(actual == expectedSha256) { "YAMNet model SHA-256 mismatch: $actual (expected $expectedSha256)" }
+            if (dest.exists()) dest.delete()
             check(temporary.renameTo(dest)) { "Cannot move model into assets" }
         } catch (ex: Exception) {
             temporary.delete()

@@ -78,10 +78,37 @@ class SnoreEngineTest {
         assertEquals(0, engine.alerts)
     }
 
-    @Test fun continuousPositiveAudioIsOneEventNotMany() {
+    @Test fun continuousPositiveAudioIsOneEventAndAlertsAfterEightSeconds() {
         val engine = SnoreEngine()
-        for (n in 0..160) assertFalse(tick(engine, n * 250L, snore = true))
+        for (n in 0..160) {
+            val alerted = tick(engine, n * 250L, snore = true)
+            assertEquals("frame $n", n * 250L == SnoreEngine.CONTINUOUS_RUN_MS, alerted)
+        }
         assertEquals(1, engine.episodes)
+        assertEquals(1, engine.alerts)
+    }
+
+    @Test fun steadyNoiseMisreadAsSnoringAlertsOnlyOncePerRun() {
+        val engine = SnoreEngine(cooldownMillis = 60_000L)
+        var alerts = 0
+        for (n in 0..(600_000 / 250)) if (tick(engine, n * 250L, snore = true)) alerts++
+        assertEquals(1, alerts)
+        assertEquals(1, engine.episodes)
+    }
+
+    @Test fun newRunAfterQuietGapCanAlertAgainAfterCooldown() {
+        val engine = SnoreEngine(cooldownMillis = 60_000L)
+        var alerts = 0
+        for (n in 0..40) if (tick(engine, n * 250L, snore = true)) alerts++
+        for (n in 41..280) tick(engine, n * 250L)
+        for (n in 281..330) if (tick(engine, n * 250L, snore = true)) alerts++
+        assertEquals(2, alerts)
+        assertEquals(2, engine.episodes)
+    }
+
+    @Test fun shortRunBelowSustainedThresholdDoesNotAlert() {
+        val engine = SnoreEngine()
+        for (n in 0 until 28) assertFalse(tick(engine, n * 250L, snore = true))
         assertEquals(0, engine.alerts)
     }
 }

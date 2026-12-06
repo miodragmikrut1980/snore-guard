@@ -1,3 +1,13 @@
+## v1.0.0-rc.18 — Morning report redesign
+
+- Night score 0–100 on a banded scale (Malo / Umereno / Mnogo): share of the analysed night with detected snoring, a quarter of the night = 100. Same 30 min / 80% coverage gate as the existing index.
+- Night flow chart in 10-minute slices (detection frequency, not loudness) with alarm outcome markers; score-per-night trend with average; sleep stages redrawn as a step chart with snore dots.
+- Night tags (alcohol, congestion, late meal, tiredness, nasal spray, nothing special) and a with/without comparison that uses only tagged nights and needs 3 nights on each side.
+- Simple mode by default; diagnostics, reliability, hourly and detailed alarm analytics behind the Advanced mode switch.
+- Steady snoring without a quiet gap alerts once after 8 s per unbroken run (cooldown still applies).
+- Android 10+: warns when a call or another app silences the microphone and records silenced time per night.
+- Refused starts enter the foreground first (no ForegroundServiceDidNotStartInTimeException); YAMNet download pinned by SHA-256.
+
 ## v1.0.0-rc.2 — Premium UI/UX Final Edition
 
 - Native bottom navigation with icon indicators, ripple feedback and selection contrast; refined typography and night-monitor hero card.

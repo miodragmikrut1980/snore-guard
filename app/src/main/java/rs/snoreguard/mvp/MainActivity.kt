@@ -337,6 +337,13 @@ class MainActivity : Activity() {
         vibration.setOnCheckedChangeListener { _, checked ->
             settings.phoneVibration = checked
         }
+        val advancedSwitch = findViewById<Switch>(R.id.advancedModeSwitch)
+        advancedSwitch.isChecked = settings.advancedMode
+        advancedSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.advancedMode = checked
+            lastHistorySignature = ""
+            refresh()
+        }
 
         startStop.setOnClickListener {
             if (MonitorService.isActive) {
@@ -560,6 +567,8 @@ class MainActivity : Activity() {
             "Zastoji: pokretanje $startup · mikrofon $mic · AI $ai · obrada/čuvanje $storage\n" +
             "Greške radne niti: $workerErrors · najduži primećeni zastoj: ${r.optLong("maxObservedStallMs")/1000} s\n" +
             "Pokrivenost analize: $coverage\n" +
+            (if (r.has("micSilencedMs")) "Mikrofon zauzet drugom aplikacijom ili pozivom: " +
+                (r.optLong("micSilencedMs") / 60_000L) + " min (" + r.optInt("micSilencedEpisodes") + "×)\n" else "") +
             "Izuzetak od Android optimizacije baterije na početku: " +
             (if (r.optBoolean("batteryExemptAtStart")) "da" else "ne") + " · štednja baterije: " +
             (if (r.optBoolean("powerSaveAtStart")) "uključena" else "isključena") + "\n" +
@@ -599,6 +608,96 @@ class MainActivity : Activity() {
                 "\n" + alarmPlanLabel(it)
         } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
+        renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, R.id.nightFactors, latest, rows)
+        renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
+    }
+
+    private fun nightScore(row: JSONObject): Int? =
+        NightReport.metrics(row)?.let { NightCharts.score(it.positivePercent, it.score) }
+
+    /** Morning report card: banded night score plus the 10-minute flow chart. */
+    private fun factorsOf(row: JSONObject): Set<String> {
+        val tags = row.optJSONArray(NightFactors.FIELD) ?: return emptySet()
+        return (0 until tags.length()).mapNotNull { tags.opt(it) as? String }
+            .filter { it in NightFactors.allKeys }.toSet()
+    }
+
+    /** Toggle chips for what was different that night; saved on the finished session. */
+    private fun renderFactorChips(containerId: Int, item: JSONObject) {
+        val container = findViewById<LinearLayout>(containerId)
+        val selected = factorsOf(item)
+        val key = "${item.optLong("start")}:${item.optLong("end")}:" + NightFactors.ordered(selected).joinToString(",")
+        if (container.tag == key) return
+        container.tag = key
+        container.removeAllViews()
+        fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+        val options = NightFactors.Factor.values().map { it.key to it.label } + (NightFactors.NONE to "Ništa posebno")
+        options.chunked(3).forEach { chunk ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            chunk.forEachIndexed { index, (factorKey, label) ->
+                val on = factorKey in selected
+                row.addView(Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    textSize = 13f
+                    minHeight = dp(44)
+                    minimumHeight = dp(44)
+                    setPadding(dp(6), 0, dp(6), 0)
+                    setBackgroundResource(if (on) R.drawable.bg_primary else R.drawable.bg_secondary)
+                    setTextColor(getColor(if (on) R.color.button_text else R.color.text_primary))
+                    isSelected = on
+                    contentDescription = label + if (on) ", označeno" else ""
+                    setOnClickListener {
+                        val next = NightFactors.toggle(selected, factorKey)
+                        val saved = runCatching {
+                            store.setFactors(item.optLong("start"), item.optLong("end"), next)
+                        }.getOrDefault(false)
+                        if (!saved) Toast.makeText(this@MainActivity, "Oznaka nije sačuvana.", Toast.LENGTH_SHORT).show()
+                        refresh()
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (index > 0) marginStart = dp(6) })
+            }
+            repeat(3 - chunk.size) {
+                row.addView(android.view.View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { marginStart = dp(6) })
+            }
+        }
+    }
+
+    private fun renderNightCard(cardId: Int, scoreId: Int, flowId: Int, factorsId: Int, item: JSONObject?, history: List<JSONObject>) {
+        val card = findViewById<android.view.View>(cardId)
+        if (item == null) { card.visibility = android.view.View.GONE; return }
+        card.visibility = android.view.View.VISIBLE
+        val start = item.optLong("start")
+        val end = item.optLong("end")
+        val metrics = NightReport.metrics(item)
+        val score = nightScore(item)
+        val previous = history.filter { !it.optBoolean("isTest") && it.optLong("start") < start &&
+                it.optString("sensitivity") == item.optString("sensitivity") }
+            .sortedByDescending { it.optLong("start") }.take(7).mapNotNull { nightScore(it) }
+        val average = if (previous.size >= 3) kotlin.math.round(previous.average()).toInt() else null
+        val caption = when {
+            score == null -> "Noć kraća od 30 min ili slabo pokrivena"
+            average == null -> "Poređenje sa prosekom posle 3 noći"
+            score < average -> "${average - score} bolje od proseka 7 noći ($average)"
+            score > average -> "${score - average} lošije od proseka 7 noći ($average)"
+            else -> "Isto kao prosek 7 noći ($average)"
+        }
+        val response = AlertResponseRecord.read(item)
+        val minutes = (end - start).coerceAtLeast(0L) / 60_000L
+        val snoreMinutes = metrics?.let { kotlin.math.round(it.positivePercent / 100.0 * it.analysedHours * 60.0).toLong() }
+        findViewById<NightScoreView>(scoreId).show(score, caption, listOf(
+            (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
+            "${minutes / 60} h ${minutes % 60} min" to "praćenja",
+            (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
+        val offsets = if (item.has("eventOffsetsV1"))
+            SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
+        val notifications = if (item.has("notificationOffsetsV1"))
+            SleepTimeline.parse(item.optString("notificationOffsetsV1"), SleepTimeline.ALERT_LIMIT) else null
+        findViewById<NightFlowChartView>(flowId).show(
+            if (offsets == null) emptyList() else NightCharts.buckets(offsets, end - start),
+            NightCharts.markers(response?.series, notifications, start, end), start, end)
+        if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
     }
 
     private fun requirePermissionsThen(action: String) {
@@ -785,6 +884,24 @@ class MainActivity : Activity() {
         alertModeSpinner.isEnabled = !manualBurst.isRunning
         errors.text = store.error()
         errors.visibility = if (errors.text.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
+        applyViewMode()
+    }
+
+    /** Simple mode hides developer-level diagnostics and detailed analytics; nothing is deleted. */
+    private fun applyViewMode() {
+        val advanced = settings.advancedMode
+        val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
+        listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
+            R.id.advancedTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
+        if (advanced) return
+        listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
+            R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->
+            if (sectionStates[panelId] == true) {
+                sectionStates[panelId] = false
+                findViewById<Button>(toggleId).apply { text = text.toString().replace("−", "+") }
+            }
+            findViewById<android.view.View>(panelId).visibility = android.view.View.GONE
+        }
     }
 
     private fun showStats(item: JSONObject?, active: Boolean) {
@@ -918,10 +1035,24 @@ class MainActivity : Activity() {
         if (sectionStates[R.id.trendsPanel] != true) return
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
-        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}" } +
+        val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}:${it.optJSONArray(NightFactors.FIELD)}" } +
             "|$sensitivity|$today|$trendDays"
         if (signature == lastHistorySignature) return
         lastHistorySignature = signature
+        val scorePoints = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .filter { row ->
+                val day = java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).toLocalDate()
+                !day.isBefore(today.minusDays(trendDays.toLong() - 1)) && !day.isAfter(today)
+            }.mapNotNull { row -> nightScore(row)?.let { NightCharts.TrendPoint(row.optLong("start"), it) } }
+        findViewById<ScoreTrendView>(R.id.scoreTrend).show(scorePoints)
+        val recent = scorePoints.sortedByDescending { it.start }.take(7)
+        findViewById<TextView>(R.id.scoreTrendSummary).text =
+            (NightCharts.average(scorePoints)?.let { "Prosek $it · ${scorePoints.size} noći" } ?: "Još nema noći sa skorom") +
+            (if (scorePoints.size >= 10) NightCharts.average(recent)?.let { " · poslednjih 7: $it" } ?: "" else "") +
+            "\nSkor = udeo noći sa detektovanim hrkanjem; četvrtina noći = 100. Ista osetljivost, nije medicinsko merenje."
+        val factorNights = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .mapNotNull { row -> nightScore(row)?.let { NightFactors.Night(factorsOf(row), it) } }
+        findViewById<FactorComparisonView>(R.id.factorComparison).show(NightFactors.compare(factorNights))
         val acousticTrendTag = "acoustic_interval_trend_v1"
         val trendAnchor = findViewById<TextView>(R.id.alarmInsightsSummary)
         val acousticParent = trendAnchor.parent as LinearLayout

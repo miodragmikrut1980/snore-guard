@@ -155,6 +155,12 @@ class SessionStore(context: Context) {
         prefs.edit().putString("active", active.toString()).apply()
     }
 
+    /** Time Android delivered silence because a call or another app took the microphone (API 29+). */
+    fun recordMicSilenced(totalMs: Long, episodes: Int) = updateReliability { r ->
+        r.put("micSilencedMs", totalMs.coerceAtLeast(0L))
+        r.put("micSilencedEpisodes", episodes.coerceAtLeast(0))
+    }
+
     fun recordNotificationFailure(blocked: Boolean, step: Int) = updateReliability { r ->
         val key = if (blocked) "blocked" else "sendErrors"
         r.put(key, r.optInt(key) + 1)
@@ -246,6 +252,22 @@ class SessionStore(context: Context) {
         }
     }
 
+    /** Saves the user's own tags for a finished night; returns false when the night is gone. */
+    fun setFactors(start: Long, end: Long, keys: Set<String>): Boolean = synchronized(lock) {
+        require(NightFactors.isValid(keys)) { "Nepoznata oznaka noći." }
+        val all = history()
+        for (i in 0 until all.length()) {
+            val row = all.optJSONObject(i) ?: continue
+            if (row.optLong("start") == start && row.optLong("end") == end) {
+                if (keys.isEmpty()) row.remove(NightFactors.FIELD)
+                else row.put(NightFactors.FIELD, JSONArray(NightFactors.ordered(keys)))
+                check(prefs.edit().putString("history", all.toString()).commit()) { "Ne mogu da sačuvam oznake noći." }
+                return@synchronized true
+            }
+        }
+        false
+    }
+
     fun active(): JSONObject? = synchronized(lock) { activeOrNull()?.let { JSONObject(it.toString()) } }
     fun history(): JSONArray = synchronized(lock) { safeArray(prefs.getString("history", "[]")) }
     fun historySnapshot(): String = synchronized(lock) { prefs.getString("history", "[]") ?: "[]" }
@@ -316,6 +338,11 @@ class SessionStore(context: Context) {
                         "Neispravan satni podatak."
                     }
                 }
+            }
+            if (obj.has(NightFactors.FIELD)) {
+                val tags = obj.optJSONArray(NightFactors.FIELD) ?: error("Neispravne oznake noći.")
+                val keys = (0 until tags.length()).map { tags.opt(it) as? String ?: error("Neispravne oznake noći.") }
+                require(keys.size == keys.toSet().size && NightFactors.isValid(keys)) { "Neispravne oznake noći." }
             }
             if (obj.has("hourlyNotifications")) {
                 val alerts = obj.optJSONObject("hourlyNotifications") ?: error("Neispravna satna obaveštenja.")
@@ -392,6 +419,11 @@ class SessionStore(context: Context) {
                         "Neispravan satni podatak."
                     }
                 }
+            }
+            if (obj.has(NightFactors.FIELD)) {
+                val tags = obj.optJSONArray(NightFactors.FIELD) ?: error("Neispravne oznake noći.")
+                val keys = (0 until tags.length()).map { tags.opt(it) as? String ?: error("Neispravne oznake noći.") }
+                require(keys.size == keys.toSet().size && NightFactors.isValid(keys)) { "Neispravne oznake noći." }
             }
             if (obj.has("hourlyNotifications")) {
                 val alerts = obj.optJSONObject("hourlyNotifications") ?: error("Neispravna satna obaveštenja.")
