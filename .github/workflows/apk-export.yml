@@ -11,14 +11,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SnoreGuard-build-144-debug-apk
-          run-id: 47700705600
+          name: SnoreGuard-build-146-debug-apk
+          run-id: 47702133945
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
       - uses: actions/download-artifact@v4
         with:
           name: SnoreGuard-rc3-ui-screenshots
-          run-id: 47700708227
+          run-id: 47702136799
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: shots
       - name: Push to apk-files branch
@@ -26,8 +26,8 @@ jobs:
           set -euo pipefail
           mkdir out && cd out
           git init -q -b apk-files
-          cp ../apk/app-debug.apk SnoreGuard-1.0.0-rc.19-build-144.apk
+          cp ../apk/app-debug.apk SnoreGuard-1.0.0-rc.20.apk
           mkdir shots && cp -r ../shots/. shots/
           git add .
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Build 144"
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Build rc20"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-files
