@@ -21,7 +21,9 @@ class PremiumUiSmokeTest {
                 activity.findViewById<Button>(R.id.testsToggle).performClick()
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
                 activity.findViewById<Button>(R.id.tabStats).performClick()
-                activity.findViewById<Button>(R.id.trendsToggle).performClick()
+                // Simple mode (default) shows trends directly; the toggle exists only in Advanced mode.
+                if (activity.findViewById<View>(R.id.trendsPanel).visibility != View.VISIBLE)
+                    activity.findViewById<Button>(R.id.trendsToggle).performClick()
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.trendsPanel).visibility)
             }
             scenario.recreate()
