@@ -878,6 +878,33 @@ class MainActivity : Activity() {
                 "Povratak hrkanja: $returned", quiet.toDouble(), "Bez povratka do 60 s: $quiet")
         })
         responseChart.visibility = if (responseRows.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        // These are intervals between detector events, not respiratory pauses.
+        val gapTag = "acoustic_event_intervals_v1"
+        val gapView = timelineParent.findViewWithTag<TextView>(gapTag)
+            ?: TextView(this).apply {
+                tag = gapTag
+                textSize = 14f
+                setTextColor(getColor(R.color.text_primary))
+                timelineParent.addView(this, timelineParent.indexOfChild(responseChart) + 1)
+            }
+        val offsets = latest?.takeIf { it.has("eventOffsetsV1") }?.let {
+            SleepTimeline.parse(it.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT)
+        }
+        val complete = latest != null && offsets != null && latest.has("episodes") &&
+            offsets.size == latest.optInt("episodes", -1) &&
+            latest.has("inferenceGaps5s") && latest.optInt("inferenceGaps5s", -1) == 0 &&
+            latest.has("maxInferenceGapMs") && latest.optLong("maxInferenceGapMs", -1) in 0L..5000L &&
+            end > start && offsets.all { it.toLong() * 1000 <= end - start }
+        val gaps = if (complete) offsets.orEmpty().zipWithNext().filter { (a,b) -> b-a in 10..120 } else emptyList()
+        gapView.text = "Akustički razmaci između hrkaja\n" +
+            if (!complete) "Nedovoljno ili nepotpuno evidentirani podaci. Procena nije dostupna."
+            else if (offsets.orEmpty().size < 2) "Nema dovoljno detektovanih događaja za poređenje."
+            else "Razmaci od 10–120 s: ${gaps.size} · najduži: ${gaps.maxOfOrNull { it.second-it.first }?.let { "$it s" } ?: "—"}\n" +
+                gaps.take(20).joinToString("\n") { (a,b) ->
+                    val time = java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(java.util.Date(start + b * 1000L))
+                    "$time · ${b-a} s do sledeće detekcije"
+                } + (if (gaps.size > 20) "\nPrikazano prvih 20." else "") +
+                "\nRazmak nije trajanje tišine niti prekida disanja. Mikrofon ne potvrđuje apneju; nagli nastavak disanja nije izmeren."
         hourlyChart.render(rows) { index ->
             val audio = hours.getOrNull(index)?.let { byHour[it] }.orEmpty()
             if (audio.isNotEmpty()) showHourlyClips(audio)
