@@ -124,26 +124,48 @@ class MonitorService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * The activity starts this service with startForegroundService(), so even a refused start
+     * must enter the foreground briefly; stopping first crashes with
+     * ForegroundServiceDidNotStartInTimeException on Android 8+.
+     */
+    private fun failBeforeStart(message: String) {
+        runCatching { store.fail(message) }
+        runCatching {
+            AlertNotifier.ensureChannels(this)
+            val notification = AlertNotifier.monitorNotification(this, testing = false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Android 14+ refuses the microphone type without the permission; the UI checks it first.
+                if (Build.VERSION.SDK_INT < 34 ||
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    startForeground(AlertNotifier.ONGOING_NOTIFICATION, notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                }
+            } else {
+                startForeground(AlertNotifier.ONGOING_NOTIFICATION, notification)
+            }
+        }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
+
     private fun startMonitor(test: Boolean) {
         if (recording || isActive) return
         val preferences = Settings(this)
         val start = preferences.windowStart()
         val end = preferences.windowEnd()
         if (!test && !NightWindow.isNight(LocalTime.now(), start, end)) {
-            store.fail("Praćenje je dozvoljeno samo u izabranom intervalu " +
+            failBeforeStart("Praćenje je dozvoljeno samo u izabranom intervalu " +
                 Settings.timeLabel(preferences.windowStartMinutes) + "–" +
                 Settings.timeLabel(preferences.windowEndMinutes) + ".")
-            stopSelf()
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            store.fail("Nedostaje dozvola za mikrofon.")
-            stopSelf()
+            failBeforeStart("Nedostaje dozvola za mikrofon.")
             return
         }
         if (!test && !AlertNotifier.canPostWatchAlert(this)) {
-            store.fail("Android obaveštenja ili kanal alarma nisu dozvoljeni.")
-            stopSelf()
+            failBeforeStart("Android obaveštenja ili kanal alarma nisu dozvoljeni.")
             return
         }
         sessionTesting = test

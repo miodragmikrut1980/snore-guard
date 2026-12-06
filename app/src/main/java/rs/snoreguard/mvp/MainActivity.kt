@@ -599,6 +599,47 @@ class MainActivity : Activity() {
                 "\n" + alarmPlanLabel(it)
         } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
+        renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, latest, rows)
+        renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, item, rows)
+    }
+
+    private fun nightScore(row: JSONObject): Int? =
+        NightReport.metrics(row)?.let { NightCharts.score(it.positivePercent, it.score) }
+
+    /** Morning report card: banded night score plus the 10-minute flow chart. */
+    private fun renderNightCard(cardId: Int, scoreId: Int, flowId: Int, item: JSONObject?, history: List<JSONObject>) {
+        val card = findViewById<android.view.View>(cardId)
+        if (item == null) { card.visibility = android.view.View.GONE; return }
+        card.visibility = android.view.View.VISIBLE
+        val start = item.optLong("start")
+        val end = item.optLong("end")
+        val metrics = NightReport.metrics(item)
+        val score = nightScore(item)
+        val previous = history.filter { !it.optBoolean("isTest") && it.optLong("start") < start &&
+                it.optString("sensitivity") == item.optString("sensitivity") }
+            .sortedByDescending { it.optLong("start") }.take(7).mapNotNull { nightScore(it) }
+        val average = if (previous.size >= 3) kotlin.math.round(previous.average()).toInt() else null
+        val caption = when {
+            score == null -> "Noć kraća od 30 min ili slabo pokrivena"
+            average == null -> "Poređenje sa prosekom posle 3 noći"
+            score < average -> "${average - score} bolje od proseka 7 noći ($average)"
+            score > average -> "${score - average} lošije od proseka 7 noći ($average)"
+            else -> "Isto kao prosek 7 noći ($average)"
+        }
+        val response = AlertResponseRecord.read(item)
+        val minutes = (end - start).coerceAtLeast(0L) / 60_000L
+        val snoreMinutes = metrics?.let { kotlin.math.round(it.positivePercent / 100.0 * it.analysedHours * 60.0).toLong() }
+        findViewById<NightScoreView>(scoreId).show(score, caption, listOf(
+            (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
+            "${minutes / 60} h ${minutes % 60} min" to "praćenja",
+            (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
+        val offsets = if (item.has("eventOffsetsV1"))
+            SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
+        val notifications = if (item.has("notificationOffsetsV1"))
+            SleepTimeline.parse(item.optString("notificationOffsetsV1"), SleepTimeline.ALERT_LIMIT) else null
+        findViewById<NightFlowChartView>(flowId).show(
+            if (offsets == null) emptyList() else NightCharts.buckets(offsets, end - start),
+            NightCharts.markers(response?.series, notifications, start, end), start, end)
     }
 
     private fun requirePermissionsThen(action: String) {
@@ -922,6 +963,17 @@ class MainActivity : Activity() {
             "|$sensitivity|$today|$trendDays"
         if (signature == lastHistorySignature) return
         lastHistorySignature = signature
+        val scorePoints = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .filter { row ->
+                val day = java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).toLocalDate()
+                !day.isBefore(today.minusDays(trendDays.toLong() - 1)) && !day.isAfter(today)
+            }.mapNotNull { row -> nightScore(row)?.let { NightCharts.TrendPoint(row.optLong("start"), it) } }
+        findViewById<ScoreTrendView>(R.id.scoreTrend).show(scorePoints)
+        val recent = scorePoints.sortedByDescending { it.start }.take(7)
+        findViewById<TextView>(R.id.scoreTrendSummary).text =
+            (NightCharts.average(scorePoints)?.let { "Prosek $it · ${scorePoints.size} noći" } ?: "Još nema noći sa skorom") +
+            (if (scorePoints.size >= 10) NightCharts.average(recent)?.let { " · poslednjih 7: $it" } ?: "" else "") +
+            "\nSkor = udeo noći sa detektovanim hrkanjem; četvrtina noći = 100. Ista osetljivost, nije medicinsko merenje."
         val acousticTrendTag = "acoustic_interval_trend_v1"
         val trendAnchor = findViewById<TextView>(R.id.alarmInsightsSummary)
         val acousticParent = trendAnchor.parent as LinearLayout

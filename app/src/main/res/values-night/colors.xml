@@ -11,4 +11,10 @@
     <color name="nav_unselected">#BDB8D5</color>
     <color name="ripple">#22A99AF5</color>
     <color name="graph_track">#342E55</color>
+    <color name="chart_band0">#2D2948</color>
+    <color name="chart_band1">#4A3F86</color>
+    <color name="chart_band2">#8571E0</color>
+    <color name="chart_band3">#D4C9FF</color>
+    <color name="chart_ok">#5FD09A</color>
+    <color name="chart_warn">#F2AE57</color>
 </resources>
