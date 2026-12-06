@@ -1020,6 +1020,35 @@ class MainActivity : Activity() {
         }, primaryMax = 100.0)
         val rows = history.filter { !it.optBoolean("isTest") && it.optLong("start") in from..now &&
             it.optString("sensitivity") == sensitivity }
+        // Compare only recorded plans, holding the other alarm settings constant.
+        val cooldownGroups = rows.mapNotNull { row ->
+            val raw = row.optJSONObject("alarmPlanV1") ?: return@mapNotNull null
+            val smart = row.opt("smartFollowups") as? Boolean ?: return@mapNotNull null
+            val plan = runCatching { AlarmPlan(raw.optInt("steps"), raw.optInt("intervalSeconds"),
+                raw.optInt("cooldownSeconds"), raw.optBoolean("progressive")) }.getOrNull() ?: return@mapNotNull null
+            val response = AlertResponseRecord.read(row) ?: return@mapNotNull null
+            Triple(plan, smart, response)
+        }.groupBy { (plan, smart, _) -> plan.copy(cooldownSeconds = 180) to smart }
+        val cooldownComparisons = cooldownGroups.values.mapNotNull { group ->
+            val eligible = group.groupBy { it.first.cooldownSeconds }.mapNotNull { (seconds, samples) ->
+                val assessed = samples.sumOf { it.third.assessed.toLong() }
+                val started = samples.sumOf { it.third.started.toLong() }
+                val settled = samples.sumOf { it.third.settled.toLong() }
+                if (samples.size < 3 || assessed < 20 || started == 0L || assessed.toDouble()/started < 0.8)
+                    null else seconds to (100.0 * settled / assessed)
+            }.sortedByDescending { it.second }
+            if (eligible.size < 2) null else eligible
+        }
+        val cooldownAdvice = if (cooldownComparisons.isEmpty())
+            "Nema dovoljno uporedivih podataka za preporuku pauze: najmanje 3 sesije i 20 procenjenih serija po razmaku, uz ista ostala podešavanja."
+        else cooldownComparisons.joinToString("\n") { ranked ->
+            val best = ranked.first()
+            val next = ranked[1]
+            if (best.second - next.second < 10.0) "Nema jasne prednosti razmaka između alarma."
+            else "Razmotri poređenje pauze od ${best.first} s tokom narednih noći (zabeleženo smirivanje ${pct(best.second)})."
+        }
+        summaryView.append("\n\nRazmak između alarma\n" + cooldownAdvice +
+            "\nPoređenje je posmatračko; podešavanja nisu promenjena.")
         fun rateSummary(enabled: Boolean): String {
             var hours = 0.0
             var events = 0L
