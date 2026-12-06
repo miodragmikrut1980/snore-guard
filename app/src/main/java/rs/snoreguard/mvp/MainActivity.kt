@@ -922,6 +922,40 @@ class MainActivity : Activity() {
             "|$sensitivity|$today|$trendDays"
         if (signature == lastHistorySignature) return
         lastHistorySignature = signature
+        val acousticTrendTag = "acoustic_interval_trend_v1"
+        val trendAnchor = findViewById<TextView>(R.id.alarmInsightsSummary)
+        val acousticParent = trendAnchor.parent as LinearLayout
+        val acousticTrend = acousticParent.findViewWithTag<TextView>(acousticTrendTag)
+            ?: TextView(this).apply {
+                tag = acousticTrendTag
+                textSize = 14f
+                setTextColor(getColor(R.color.text_primary))
+                acousticParent.addView(this)
+            }
+        val acousticRows = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .filter { row ->
+                val day = java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).toLocalDate()
+                !day.isBefore(today.minusDays(trendDays.toLong() - 1)) && !day.isAfter(today)
+            }.sortedByDescending { it.optLong("start") }
+        acousticTrend.text = "Razmaci između detekcija po sesijama\n" +
+            acousticRows.take(30).joinToString("\n") { row ->
+                val begin = row.optLong("start")
+                val duration = row.optLong("end") - begin
+                val events = if (row.has("eventOffsetsV1"))
+                    SleepTimeline.parse(row.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
+                val valid = events != null && events.size >= 2 &&
+                    events.size == row.optInt("episodes", -1) &&
+                    row.optInt("inferenceGaps5s", -1) == 0 &&
+                    row.optLong("maxInferenceGapMs", -1) in 0L..5000L &&
+                    duration > 0 && events.all { it.toLong() * 1000 <= duration }
+                val label = dateFormat.format(Date(begin))
+                if (!valid) "$label · nedovoljno podataka"
+                else {
+                    val intervals = events.orEmpty().zipWithNext().map { (a,b) -> b-a }.filter { it in 10..120 }
+                    "$label · ${intervals.size} razmaka · najduži: ${intervals.maxOrNull()?.let { "$it s" } ?: "—"}"
+                }
+            }.ifEmpty { "Nema uporedivih sesija." } +
+            "\nOvo nisu prekidi disanja. Broj zavisi od trajanja sesije i detekcije; nije medicinski pokazatelj."
         val nights = history.mapNotNull { row ->
             val metrics = NightReport.metrics(row) ?: return@mapNotNull null
             HistoryTrends.Night(row.optLong("start"), row.optString("sensitivity"),
