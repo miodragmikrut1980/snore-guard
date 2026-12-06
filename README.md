@@ -1,6 +1,16 @@
 # SnoreGuard — Android + Huawei Watch GT 2
 
-**Current version: 0.7.1 (build 71).** Android 8+; Kotlin; local offline YAMNet.
+**Current source version: 1.0.0-rc.16 (versionCode 165).** Android 8+; Kotlin; local offline YAMNet.
+
+## RC16 status and release audit
+
+The historical release notes below describe their respective versions, not necessarily current limits or behavior.
+
+- Recorded hourly alarm outcomes and cooldown episode counts are available for sessions that actually recorded those fields. Missing historical measurements must remain unknown.
+- Alarm cooldown comparisons use recorded plans with matched alarm settings and minimum evidence (three sessions and twenty assessed series per interval). They are observational, not proof of benefit; settings are not changed automatically.
+- Android build and UI smoke tests passed for source commit `1bff327aed31db99e7401691f6d6f52cf1a06057`. This does not establish physical watch vibration, external health-data availability, or clinical accuracy.
+- Release acceptance still requires auditing audio, adaptive feedback, health integration (including available SpO2), acoustic observations and doctor export, populated statistics, and visual inspection of four screens in both themes.
+- Stable signing is deferred as a delivery requirement. Update compatibility is unknown until certificates are compared; preserve a verified external full backup before any necessary uninstall.
 
 ## New in v0.7.1 — Complete Backup & Safe Updates
 
