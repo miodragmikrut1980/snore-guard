@@ -1839,6 +1839,17 @@ class MainActivity : Activity() {
                     frame.scores[0].toDouble(),"Skor hrkanja: " + String.format(Locale.ROOT,"%.3f",frame.scores[0]))
             })
         })
+        // Adjacent model windows overlap: show score transitions, not breathing duration.
+        label("\nAkustički prelazi u snimku")
+        val transitions = result.frames.zipWithNext().filter { (before, after) ->
+            before.scores[0] < result.threshold && after.scores[0] >= result.threshold
+        }
+        label(if (transitions.isEmpty()) "Nema prelaza skora hrkanja preko baznog praga u ovom snimku."
+            else transitions.joinToString("\n") { (before, after) ->
+                String.format(Locale.ROOT, "%.1f s · skor hrkanja %.3f → %.3f",
+                    after.atMs / 1000.0, before.scores[0], after.scores[0])
+            })
+        label("Prelaz skora nije dokaz naglog udaha ili nastavka disanja. Kratak snimak ne omogućava procenu apneje; odsustvo detekcije ne znači odsustvo disanja.")
         label("\nDigitalni nivo zavisi od mikrofona i udaljenosti. Nije mera glasnoće u dB SPL niti medicinski nalaz. AI ne menja tvoju ocenu.")
         val scroll = android.widget.ScrollView(this).apply { addView(panel) }
         audioAnalysisDialog = AlertDialog.Builder(this).setTitle("AI analiza snimka")
