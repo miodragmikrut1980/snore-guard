@@ -1,6 +1,7 @@
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -71,7 +72,7 @@ val downloadYamnet by tasks.registering {
         val dest = modelFile.get().asFile
         // Pinned model: the URL serves "latest", so a silent upstream change must fail the build.
         val expectedSha256 = "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf"
-        fun sha256(file: File): String = java.security.MessageDigest.getInstance("SHA-256")
+        fun sha256(file: File): String = MessageDigest.getInstance("SHA-256")
             .digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         if (dest.isFile && sha256(dest) == expectedSha256) return@doLast
         dest.parentFile.mkdirs()
