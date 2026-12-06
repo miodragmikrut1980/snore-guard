@@ -88,12 +88,22 @@ class SnoreEngineTest {
         assertEquals(1, engine.alerts)
     }
 
-    @Test fun sustainedRunAlertsAgainOnlyAfterCooldown() {
+    @Test fun steadyNoiseMisreadAsSnoringAlertsOnlyOncePerRun() {
         val engine = SnoreEngine(cooldownMillis = 60_000L)
         var alerts = 0
-        for (n in 0..(80_000 / 250)) if (tick(engine, n * 250L, snore = true)) alerts++
-        assertEquals(2, alerts)
+        for (n in 0..(600_000 / 250)) if (tick(engine, n * 250L, snore = true)) alerts++
+        assertEquals(1, alerts)
         assertEquals(1, engine.episodes)
+    }
+
+    @Test fun newRunAfterQuietGapCanAlertAgainAfterCooldown() {
+        val engine = SnoreEngine(cooldownMillis = 60_000L)
+        var alerts = 0
+        for (n in 0..40) if (tick(engine, n * 250L, snore = true)) alerts++
+        for (n in 41..280) tick(engine, n * 250L)
+        for (n in 281..330) if (tick(engine, n * 250L, snore = true)) alerts++
+        assertEquals(2, alerts)
+        assertEquals(2, engine.episodes)
     }
 
     @Test fun shortRunBelowSustainedThresholdDoesNotAlert() {

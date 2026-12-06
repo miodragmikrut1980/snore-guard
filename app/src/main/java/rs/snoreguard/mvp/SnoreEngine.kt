@@ -8,7 +8,8 @@ import java.util.ArrayDeque
  * 250 ms. Multiple positive windows from one inhalation count as ONE event.
  *
  * Two separate events in 15 seconds can trigger a series, and so can one uninterrupted
- * snoring run of [CONTINUOUS_RUN_MS] (steady snoring never leaves a re-arm gap). Heuristic only:
+ * snoring run of [CONTINUOUS_RUN_MS] (steady snoring never leaves a re-arm gap), at most once
+ * per run so steady noise misread as snoring cannot repeat the alarm. Heuristic only:
  * not medically validated and not an apnea detector.
  */
 class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
@@ -16,6 +17,7 @@ class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
     private var lastPositiveAt: Long? = null
     private var lastAlertElapsed: Long? = null
     private var runStartedAt: Long? = null
+    private var runAlerted = false
 
     var analysedFrames: Int = 0
         private set
@@ -49,6 +51,7 @@ class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
         lastPositiveAt = elapsedMillis
         if (distinctEvent) {
             runStartedAt = elapsedMillis
+            runAlerted = false
             episodes++
             if (lastAlertElapsed?.let { elapsedMillis - it in 0 until cooldownMillis } == true) {
                 cooldownEpisodes++
@@ -58,8 +61,10 @@ class SnoreEngine(private val cooldownMillis: Long = 60_000L) {
 
         val last = lastAlertElapsed
         val cooledDown = last == null || elapsedMillis - last >= cooldownMillis
-        val sustained = runStartedAt?.let { elapsedMillis - it >= CONTINUOUS_RUN_MS } == true
+        // One alert per unbroken run: a fan or TV misread as snoring must not vibrate all night.
+        val sustained = !runAlerted && runStartedAt?.let { elapsedMillis - it >= CONTINUOUS_RUN_MS } == true
         if (mayAlert && (recentSnoreStarts.size >= 2 || sustained) && cooledDown) {
+            if (sustained) runAlerted = true
             lastAlertElapsed = elapsedMillis
             alerts++
             return true
