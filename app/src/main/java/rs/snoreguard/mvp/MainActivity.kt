@@ -956,7 +956,7 @@ class MainActivity : Activity() {
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
             R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
-            R.id.trendsToggle).forEach {
+            R.id.trendsToggle, R.id.comparisonDetails).forEach {
             findViewById<android.view.View>(it).visibility = show(advanced)
         }
         if (!advanced && sectionStates[R.id.trendsPanel] != true) {
