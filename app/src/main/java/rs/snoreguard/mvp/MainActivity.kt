@@ -314,6 +314,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
         findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
         findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
+        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { showSetupGuide() }
         findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
         findViewById<Button>(R.id.appSettingsButton).setOnClickListener {
             startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -806,7 +807,8 @@ class MainActivity : Activity() {
             findViewById<android.view.View>(R.id.testsPanel).visibility = android.view.View.VISIBLE
             findViewById<Button>(R.id.testsToggle).text = "Testovi alarma i mikrofona  −"
         }
-        startStop.text = if (running) "Zaustavi praćenje" else "Pokreni praćenje"
+        startStop.text = if (running) "Zaustavi praćenje" else "Počni spavanje"
+        renderHomeHeader()
         startStop.isEnabled = !fullBackupBusy
         findViewById<Button>(R.id.fullExportButton).isEnabled =
             !fullBackupBusy && !running
@@ -817,8 +819,12 @@ class MainActivity : Activity() {
             running -> "● Praćenje je aktivno"
             else -> "Spremno za praćenje"
         }
-        findViewById<TextView>(R.id.monitorSchedule).text =
-            (if (testing) "TEST MIKROFONA · nezavisno od rasporeda" else "NOĆNI RASPORED  ·  " + Settings.timeLabel(settings.windowStartMinutes) + " – " + Settings.timeLabel(settings.windowEndMinutes))
+        findViewById<TextView>(R.id.monitorSchedule).text = when {
+            testing -> "Test mikrofona · nezavisno od rasporeda"
+            running -> "Sat vibrira kad čuje hrkanje · praćenje staje u " + Settings.timeLabel(settings.windowEndMinutes)
+            else -> "Praćenje od " + Settings.timeLabel(settings.windowStartMinutes) + " do " +
+                Settings.timeLabel(settings.windowEndMinutes) + " · sat vibrira kad čuje hrkanje"
+        }
         status.setTextColor(getColor(if(running) R.color.primary else R.color.text_primary))
         if (!running) testStopRequested = false
         snoreTestButton.isEnabled = (!running || (testing && !testStopRequested)) &&
@@ -887,9 +893,30 @@ class MainActivity : Activity() {
         applyViewMode()
     }
 
+    private fun renderHomeHeader() {
+        val now = java.time.LocalDateTime.now()
+        val locale = Locale.forLanguageTag("sr-Latn-RS")
+        val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale))
+        findViewById<TextView>(R.id.homeDate).text = date.replaceFirstChar { it.titlecase(locale) }
+        findViewById<TextView>(R.id.homeGreeting).text = when (now.hour) {
+            in 5..10 -> "Dobro jutro"
+            in 11..17 -> "Dobar dan"
+            in 18..20 -> "Dobro veče"
+            else -> "Laku noć"
+        }
+    }
+
     /** Simple mode hides developer-level diagnostics and detailed analytics; nothing is deleted. */
     private fun applyViewMode() {
         val advanced = settings.advancedMode
+        val running = MonitorService.isActive
+        fun show(visible: Boolean) = if (visible) android.view.View.VISIBLE else android.view.View.GONE
+        listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
+            findViewById<android.view.View>(it).visibility = show(running || advanced)
+        }
+        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText).forEach {
+            findViewById<android.view.View>(it).visibility = show(advanced)
+        }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
         listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
             R.id.advancedTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
@@ -2250,6 +2277,17 @@ class MainActivity : Activity() {
             selected!=null && selected.importance!=NotificationManager.IMPORTANCE_NONE && !groupBlocked,
             pm.isIgnoringBatteryOptimizations(packageName),pm.isPowerSaveMode,
             nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,settings.watchConfirmed(now))
+        val (icon, title, subtitle) = when {
+            check.blocked -> Triple(R.drawable.ic_ready_block, "Potrebno podešavanje",
+                "Mikrofon ili obaveštenja nisu dozvoljeni · dodirni za pomoć")
+            check.caution -> Triple(R.drawable.ic_ready_warn, "Skoro spremno",
+                "Proveri bateriju, režim Ne uznemiravaj i sat · dodirni za pomoć")
+            else -> Triple(R.drawable.ic_ready_ok, "Sve je spremno", "Mikrofon, obaveštenja i sat provereni")
+        }
+        findViewById<android.widget.ImageView>(R.id.readyIcon).setImageResource(icon)
+        findViewById<TextView>(R.id.readyTitle).text = title
+        findViewById<TextView>(R.id.readySubtitle).text = subtitle
+        findViewById<android.view.View>(R.id.readyRow).contentDescription = "$title. $subtitle"
         val summary=findViewById<TextView>(R.id.setupStatus)
         summary.text=when {
             check.blocked -> "Potrebno podešavanje · mikrofon ili Android alarm nije spreman"

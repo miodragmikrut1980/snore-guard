@@ -1,3 +1,9 @@
+## v1.0.0-rc.19 — Home screen redesign
+
+- New home screen: date and greeting, one readiness line (ready / almost / setup needed) that opens the setup guide, large "Počni spavanje" button with the schedule underneath.
+- Live session card only while monitoring; technical status lines, version and setup summary move to Advanced mode.
+- Calmer visual system: 16 dp card radius, flat hero card, sentence-case section headings instead of uppercase labels.
+
 ## v1.0.0-rc.18 — Morning report redesign
 
 - Night score 0–100 on a banded scale (Malo / Umereno / Mnogo): share of the analysed night with detected snoring, a quarter of the night = 100. Same 30 min / 80% coverage gate as the existing index.
