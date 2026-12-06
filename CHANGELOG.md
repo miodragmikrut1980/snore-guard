@@ -1,3 +1,8 @@
+## v1.0.0-rc.20 — Reports screen and storage
+
+- Statistika: night navigator (previous / next, tap the date for the calendar) above the night report; trends and factor comparison shown directly in simple mode. Night summary text, dashboard tiles and calendar buttons move to Advanced mode.
+- Storage: the live session and last error moved to their own small preferences file, so the periodic progress save no longer rewrites the whole history (up to 365 nights) every few seconds. Existing data migrates on first start; finishing a night after an interrupted save replaces rather than duplicates it.
+
 ## v1.0.0-rc.19 — Home screen redesign
 
 - New home screen: date and greeting, one readiness line (ready / almost / setup needed) that opens the setup guide, large "Počni spavanje" button with the schedule underneath.

@@ -367,6 +367,9 @@ class MainActivity : Activity() {
             selectedNightStart = null; selectedNightEnd = null; refresh()
         }
         findViewById<Button>(R.id.pickNightButton).setOnClickListener { pickNight() }
+        findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        findViewById<android.view.View>(R.id.prevNightButton).setOnClickListener { stepNight(1) }
+        findViewById<android.view.View>(R.id.nextNightButton).setOnClickListener { stepNight(-1) }
         findViewById<Button>(R.id.readSleepButton).setOnClickListener { readSleep() }
         findViewById<Button>(R.id.manageSleepButton).setOnClickListener {
             if (Build.VERSION.SDK_INT < 34) toast("Integracija zahteva Android 14 ili noviji.")
@@ -609,8 +612,45 @@ class MainActivity : Activity() {
                 "\n" + alarmPlanLabel(it)
         } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
+        renderNightNav(rows, item)
         renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, R.id.nightFactors, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
+    }
+
+    /** Older = +1, newer = -1; history is sorted newest first. */
+    private fun stepNight(delta: Int) {
+        val rows = records()
+        if (rows.isEmpty()) return
+        val current = rows.indexOfFirst { it.optLong("start") == selectedNightStart && it.optLong("end") == selectedNightEnd }
+            .let { if (it < 0) 0 else it }
+        val target = rows.getOrNull(current + delta) ?: return
+        selectedNightStart = target.optLong("start")
+        selectedNightEnd = target.optLong("end")
+        refresh()
+    }
+
+    private fun renderNightNav(rows: List<JSONObject>, item: JSONObject?) {
+        val title = findViewById<TextView>(R.id.nightTitle)
+        val subtitle = findViewById<TextView>(R.id.nightSubtitle)
+        val index = if (item == null) -1 else rows.indexOf(item)
+        if (item == null) {
+            title.text = "Nema završene noći"
+            subtitle.text = ""
+        } else {
+            val locale = Locale.forLanguageTag("sr-Latn-RS")
+            val zone = java.time.ZoneId.systemDefault()
+            val from = java.time.Instant.ofEpochMilli(item.optLong("start")).atZone(zone)
+            val to = java.time.Instant.ofEpochMilli(item.optLong("end")).atZone(zone)
+            val day = java.time.format.DateTimeFormatter.ofPattern("d. MMM", locale)
+            val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale)
+            title.text = if (from.toLocalDate() == to.toLocalDate()) "Noć " + from.format(day)
+                else "Noć " + from.dayOfMonth + ". na " + to.format(day)
+            subtitle.text = from.format(time) + " – " + to.format(time) + if (index == 0) " · poslednja" else ""
+        }
+        val older = index >= 0 && index < rows.size - 1
+        val newer = index > 0
+        findViewById<android.view.View>(R.id.prevNightButton).apply { isEnabled = older; alpha = if (older) 1f else 0.35f }
+        findViewById<android.view.View>(R.id.nextNightButton).apply { isEnabled = newer; alpha = if (newer) 1f else 0.35f }
     }
 
     private fun nightScore(row: JSONObject): Int? =
@@ -914,8 +954,16 @@ class MainActivity : Activity() {
         listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
-        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText).forEach {
+        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
+            R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
+            R.id.trendsToggle).forEach {
             findViewById<android.view.View>(it).visibility = show(advanced)
+        }
+        if (!advanced && sectionStates[R.id.trendsPanel] != true) {
+            // Simple mode shows trends and factors directly instead of behind a toggle.
+            sectionStates[R.id.trendsPanel] = true
+            findViewById<android.view.View>(R.id.trendsPanel).visibility = android.view.View.VISIBLE
+            findViewById<Button>(R.id.trendsToggle).text = "Trendovi 7 / 30 dana   −"
         }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
         listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,

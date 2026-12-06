@@ -163,6 +163,21 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Tvoj san" android:fontFamily="sans-serif-medium"
             android:textColor="@color/text_primary" android:textSize="29sp" />
+        <LinearLayout android:id="@+id/nightNav" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageButton android:id="@+id/prevNightButton" android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/ic_chevron_left" android:background="@drawable/bg_secondary" android:contentDescription="Prethodna noć" />
+            <LinearLayout android:id="@+id/nightTitleBox" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:orientation="vertical" android:gravity="center" android:minHeight="48dp"
+                android:background="?android:attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+                <TextView android:id="@+id/nightTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Nema završene noći" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/nightSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text_secondary" android:textSize="13sp" />
+            </LinearLayout>
+            <ImageButton android:id="@+id/nextNightButton" android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/ic_chevron_right" android:background="@drawable/bg_secondary" android:contentDescription="Sledeća noć" />
+        </LinearLayout>
         <Button android:id="@+id/pickNightButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
             android:layout_marginTop="8dp" android:text="Izaberi datum iz kalendara" android:textAllCaps="false"
             android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" />
