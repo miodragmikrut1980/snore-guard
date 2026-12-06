@@ -1,0 +1,28 @@
+name: Export APK 143
+on:
+  push:
+    branches: [apk-export]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SnoreGuard-build-143-debug-apk
+          run-id: 47697695169
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Push APK to apk-files branch
+        run: |
+          set -euo pipefail
+          ls -l apk
+          mkdir out && cd out
+          git init -q -b apk-files
+          cp ../apk/app-debug.apk SnoreGuard-1.0.0-rc.18-build-143.apk
+          sha256sum SnoreGuard-1.0.0-rc.18-build-143.apk > SHA256.txt
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK build 143"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-files
