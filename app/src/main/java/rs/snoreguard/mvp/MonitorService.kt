@@ -26,6 +26,11 @@ class MonitorService : Service() {
     @Volatile private var wakeLock: PowerManager.WakeLock? = null
     private var lastLeaseRenewal = 0L
     private var stallShown = false
+    private var shownWarning: String? = null
+    @Volatile private var micSilencedSince = -1L
+    @Volatile private var micSilencedTotalMs = 0L
+    @Volatile private var micSilencedEpisodes = 0
+    private var recordingCallback: Any? = null
     private lateinit var store: SessionStore
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var lastPositiveRealtime = -1L
@@ -55,13 +60,19 @@ class MonitorService : Service() {
                 Log.w("SnoreGuard", "Worker stall: ${incident.phase} ${incident.elapsedMs} ms")
             }
             val stalled = watchdog.currentStall() != null
-            if (stalled != stallShown) {
-                stallShown = stalled
+            stallShown = stalled
+            val silenced = micSilencedSince >= 0L
+            val warning = when {
+                stalled -> "Praćenje zastalo — otvori SnoreGuard i proveri status."
+                silenced -> "Mikrofon je zauzet (poziv ili druga aplikacija) — hrkanje se sada ne čuje."
+                else -> null
+            }
+            if (warning != shownWarning) {
+                shownWarning = warning
                 try {
                     getSystemService(android.app.NotificationManager::class.java).notify(
                         AlertNotifier.ONGOING_NOTIFICATION,
-                        AlertNotifier.monitorNotification(this@MonitorService,sessionTesting,
-                            if (stalled) "Praćenje zastalo — otvori SnoreGuard i proveri status." else null))
+                        AlertNotifier.monitorNotification(this@MonitorService,sessionTesting, warning))
                 } catch (e: Exception) { Log.w("SnoreGuard","Cannot update monitor status",e) }
             }
             val now = SystemClock.elapsedRealtime()
@@ -74,6 +85,39 @@ class MonitorService : Service() {
         }
     }
     private var response = AlertResponseTracker { SystemClock.elapsedRealtime() }
+
+    /** Android 10+ keeps feeding silence when another app captures audio; watch for it. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun registerSilenceWatch(sessionId: Int) {
+        val manager = getSystemService(android.media.AudioManager::class.java) ?: return
+        val callback = object : android.media.AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: List<android.media.AudioRecordingConfiguration>?) {
+                val mine = configs?.firstOrNull { it.clientAudioSessionId == sessionId } ?: return
+                val now = SystemClock.elapsedRealtime()
+                if (mine.isClientSilenced) {
+                    if (micSilencedSince < 0L) { micSilencedSince = now; micSilencedEpisodes++ }
+                } else if (micSilencedSince >= 0L) {
+                    micSilencedTotalMs += now - micSilencedSince
+                    micSilencedSince = -1L
+                }
+            }
+        }
+        runCatching {
+            manager.registerAudioRecordingCallback(callback, mainHandler)
+            recordingCallback = callback
+        }.onFailure { Log.w("SnoreGuard", "Cannot watch microphone sharing", it) }
+    }
+
+    private fun unregisterSilenceWatch() {
+        val callback = recordingCallback ?: return
+        recordingCallback = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                getSystemService(android.media.AudioManager::class.java)
+                    ?.unregisterAudioRecordingCallback(callback as android.media.AudioManager.AudioRecordingCallback)
+            }
+        }
+    }
 
     private fun allowedNow(): Boolean =
         if (sessionTesting) SystemClock.elapsedRealtime() - testStartedElapsed < TEST_DURATION_MS
@@ -212,6 +256,10 @@ class MonitorService : Service() {
         isTestSession = sessionTesting
         watchdog = NightWatchdog { SystemClock.elapsedRealtime() }
         stallShown = false
+        shownWarning = null
+        micSilencedSince = -1L
+        micSilencedTotalMs = 0L
+        micSilencedEpisodes = 0
         lastLeaseRenewal = SystemClock.elapsedRealtime()
         mainHandler.removeCallbacks(watchTask)
         mainHandler.postDelayed(watchTask, 5_000L)
@@ -266,6 +314,10 @@ class MonitorService : Service() {
             watchdog.progress(NightWatchdog.Phase.MICROPHONE)
             audio.startRecording()
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Mikrofon ne snima" }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val sessionId = audio.audioSessionId
+                mainHandler.post { if (recording) registerSilenceWatch(sessionId) }
+            }
             store.update(engine, lastScore, modelActive = true,
                 maxInferenceGapMs = analysisGaps.maxGapMillis,
                 inferenceGaps5s = analysisGaps.stalls, responseSnapshot = response.snapshot(),
@@ -373,7 +425,11 @@ class MonitorService : Service() {
             runCatching { store.fail("Praćenje prekinuto: ${e.message ?: e.javaClass.simpleName}") }
         } finally {
             recording = false
-            mainHandler.post { mainHandler.removeCallbacks(watchTask); alertBurst.cancel() }
+            mainHandler.post { mainHandler.removeCallbacks(watchTask); alertBurst.cancel(); unregisterSilenceWatch() }
+            val silencedNow = micSilencedSince
+            if (silencedNow >= 0L) micSilencedTotalMs += SystemClock.elapsedRealtime() - silencedNow
+            micSilencedSince = -1L
+            if (micSilencedEpisodes > 0) runCatching { store.recordMicSilenced(micSilencedTotalMs, micSilencedEpisodes) }
             try { clipCapture?.close() } catch (e: Exception) {
                 runCatching { store.fail("Snimanje isečka je prekinuto: " + (e.message ?: "greška")) }
             }

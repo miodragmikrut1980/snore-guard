@@ -19,6 +19,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("adaptive_detection", true)
         set(value) { prefs.edit().putBoolean("adaptive_detection", value).apply() }
 
+    /** Shows diagnostics and detailed analytics; off by default so the app stays simple. */
+    var advancedMode: Boolean
+        get() = prefs.getBoolean("advanced_mode", false)
+        set(value) { prefs.edit().putBoolean("advanced_mode", value).apply() }
+
     var sensitivity: Sensitivity
         get() = Sensitivity.fromStored(prefs.getString("sensitivity", null))
         set(value) { prefs.edit().putString("sensitivity", value.name).apply() }
