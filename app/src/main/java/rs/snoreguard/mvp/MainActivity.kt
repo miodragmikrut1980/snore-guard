@@ -738,6 +738,17 @@ class MainActivity : Activity() {
         findViewById<NightFlowChartView>(flowId).show(
             if (offsets == null) emptyList() else NightCharts.buckets(offsets, end - start),
             NightCharts.markers(response?.series, notifications, start, end), start, end)
+        val episodeItems = if (offsets == null || end <= start) emptyList() else {
+            val span = ((end - start) / 1000.0).coerceAtLeast(1.0)
+            TrendCharts.episodes(offsets).sortedByDescending { it.durationSec }.take(5).sortedBy { it.startSec }.map { e ->
+                val at = java.time.Instant.ofEpochMilli(start + e.startSec * 1000L).atZone(java.time.ZoneId.systemDefault())
+                EpisodesView.Item(String.format(Locale.ROOT, "%02d:%02d", at.hour, at.minute),
+                    (e.startSec / span).toFloat(), (e.durationSec / span).toFloat(),
+                    maxOf(1, kotlin.math.round(e.durationSec / 60.0).toInt()),
+                    TrendCharts.endedByAlarm(e, start, response?.series))
+            }
+        }
+        findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
         if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
     }
 
@@ -1132,6 +1143,29 @@ class MainActivity : Activity() {
         val factorNights = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
             .mapNotNull { row -> nightScore(row)?.let { NightFactors.Night(factorsOf(row), it) } }
         findViewById<FactorComparisonView>(R.id.factorComparison).show(NightFactors.compare(factorNights))
+        val nightDay = { row: JSONObject ->
+            java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).minusHours(12).toLocalDate() }
+        val dayScores = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .mapNotNull { row -> nightScore(row)?.let { TrendCharts.DayScore(nightDay(row), it) } }
+        findViewById<CalendarHeatView>(R.id.calendarHeat).show(TrendCharts.calendar(dayScores, today), today)
+        findViewById<WeekdayBarsView>(R.id.weekdayBars).show(TrendCharts.weekdayAverages(dayScores))
+        val periodRows = history.filter { row ->
+            val day = nightDay(row)
+            !row.optBoolean("isTest") && !day.isBefore(today.minusDays(trendDays.toLong())) && !day.isAfter(today)
+        }
+        findViewById<WatchEffectView>(R.id.watchEffect).show(
+            TrendCharts.watchSummary(periodRows.map { it.optInt("episodes") }, periodRows.mapNotNull { AlertResponseRecord.read(it) }),
+            periodRows.size)
+        findViewById<TextView>(R.id.watchEffectPeriod).text =
+            "Poslednjih $trendDays dana · ${periodRows.size} noći. Povezanost u vremenu, ne dokaz uzroka."
+        val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
+        val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
+            val hourly = row.optJSONObject("hourly")
+            val counts = (0..23).associateWith { h -> hourly?.optInt(String.format(Locale.ROOT, "%02d", h), 0) ?: 0 }
+            NightHourHeatmapView.Row(nightDay(row).format(shortDay), TrendCharts.hourLevels(counts),
+                AlertResponseRecord.read(row)?.started ?: 0)
+        }
+        findViewById<NightHourHeatmapView>(R.id.nightHourHeatmap).show(heatRows)
         val acousticTrendTag = "acoustic_interval_trend_v1"
         val trendAnchor = findViewById<TextView>(R.id.alarmInsightsSummary)
         val acousticParent = trendAnchor.parent as LinearLayout

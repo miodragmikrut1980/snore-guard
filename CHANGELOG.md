@@ -1,3 +1,9 @@
+## v1.0.0-rc.22 — More charts
+
+- Night report: longest snoring episodes on the night's time axis, with whether an alarm settled them.
+- Trends: 7-night rolling average on the score chart, a 5-week calendar of night scores, average score per weekday, a watch-effect summary (alarm success, no return within 10 min, series) with the path from snoring to quiet, and a nights × hours heatmap of the last 14 nights.
+- All built from data already stored per night; unit tests for the new aggregations.
+
 ## v1.0.0-rc.21 — Settings
 
 - Sensitivity as three plain choices (Retko / Srednje / Uvek) with what each trades off; watch vibration strength as Blago / Normalno / Jako with "Isprobaj na satu" next to it. Both drive the same stored settings as the Advanced-mode lists.

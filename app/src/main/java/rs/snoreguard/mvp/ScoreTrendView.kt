@@ -66,11 +66,20 @@ class ScoreTrendView @JvmOverloads constructor(context: Context, attrs: Attribut
         }
         paint.color = context.getColor(R.color.card_outline)
         canvas.drawRect(left, bottom, right, bottom + 1 * d, paint)
-        average?.let {
-            val y = bottom - (bottom - top) * it / 100f
-            dashed.color = context.getColor(R.color.text_primary)
-            dashed.strokeWidth = 2 * d
-            canvas.drawLine(left, y, right, y, dashed)
+        // Trailing 7-night average, drawn over the bars so the direction reads at a glance.
+        val rolling = TrendCharts.rolling(points.map { it.score })
+        if (rolling.size > 1) {
+            val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2.5f * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+                color = context.getColor(R.color.text_primary)
+            }
+            val path = android.graphics.Path()
+            rolling.forEachIndexed { i, v ->
+                val x = left + slot * i + slot / 2
+                val y = bottom - (bottom - top) * (v / 100.0).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            canvas.drawPath(path, line)
         }
         paint.color = secondary
         paint.textSize = 11 * sp
@@ -83,8 +92,9 @@ class ScoreTrendView @JvmOverloads constructor(context: Context, attrs: Attribut
         }
         paint.textSize = 12 * sp
         val legendY = labelY + 12 * d + 12 * sp
-        dashed.color = secondary
-        canvas.drawLine(left, legendY - 5 * d, left + 16 * d, legendY - 5 * d, dashed)
-        canvas.drawText("Prosek ${average ?: "—"}", left + 22 * d, legendY, paint)
+        paint.color = context.getColor(R.color.text_primary)
+        canvas.drawRoundRect(RectF(left, legendY - 6 * d, left + 16 * d, legendY - 3 * d), 2 * d, 2 * d, paint)
+        paint.color = secondary
+        canvas.drawText("Prosek poslednjih 7 noći · ukupno ${average ?: "—"}", left + 22 * d, legendY, paint)
     }
 }
