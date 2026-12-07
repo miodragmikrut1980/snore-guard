@@ -389,7 +389,7 @@
                     android:minHeight="46dp" android:layout_marginStart="0dp" android:text="Retko" android:textAllCaps="false"
                     android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
                 <Button android:id="@+id/sensNormal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Uravnoteženo" android:textAllCaps="false"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Srednje" android:textAllCaps="false"
                     android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
                 <Button android:id="@+id/sensHigh" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Uvek" android:textAllCaps="false"

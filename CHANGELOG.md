@@ -1,6 +1,6 @@
 ## v1.0.0-rc.21 — Settings
 
-- Sensitivity as three plain choices (Retko / Uravnoteženo / Uvek) with what each trades off; watch vibration strength as Blago / Normalno / Jako with "Isprobaj na satu" next to it. Both drive the same stored settings as the Advanced-mode lists.
+- Sensitivity as three plain choices (Retko / Srednje / Uvek) with what each trades off; watch vibration strength as Blago / Normalno / Jako with "Isprobaj na satu" next to it. Both drive the same stored settings as the Advanced-mode lists.
 - Thresholds, analysis rate, custom alarm, experimental follow-ups and JSON/CSV export move to Advanced mode; the full ZIP backup stays in simple mode.
 - Clip recording text no longer claims 10 clips per session (the limit is 40 stored clips).
 
