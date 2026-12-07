@@ -380,20 +380,33 @@
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
         </LinearLayout>
         <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:text="AI detekcija" android:fontFamily="sans-serif-medium" android:textSize="17sp" android:textColor="@color/text_primary" />
+            android:layout_marginTop="24dp" android:text="Koliko da reaguje" android:fontFamily="sans-serif-medium" android:textSize="17sp" android:textColor="@color/text_primary" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
             android:orientation="vertical">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <LinearLayout android:id="@+id/sensitivitySegments" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/sensLow" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="0dp" android:text="Retko" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/sensNormal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Uravnoteženo" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/sensHigh" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Uvek" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            </LinearLayout>
+            <TextView android:id="@+id/sensitivityHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:textSize="13sp" android:textColor="@color/text_secondary" />
+            <TextView android:id="@+id/sensitivityLabel" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Osetljivost AI detekcije" android:textColor="@color/text_primary" android:textStyle="bold" android:textSize="15sp" />
             <Spinner android:id="@+id/sensitivitySpinner" android:layout_width="match_parent"
                 android:layout_height="48dp" android:layout_marginTop="4dp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/sensitivityNote" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Prag utiče na lažne alarme. Nije medicinski kalibrisan."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" android:text="Alarm     2 odvojena hrkaja u 15 sekundi" android:textColor="@color/text_secondary" android:textSize="14sp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/sensitivityTech1" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:text="Alarm     2 odvojena hrkaja u 15 s ili 8 s neprekidno" android:textColor="@color/text_secondary" android:textSize="14sp" />
+            <TextView android:id="@+id/sensitivityTech2" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="7dp" android:text="AI analiza     na svakih 250 ms"
                 android:textColor="@color/text_secondary" android:textSize="14sp" />
         </LinearLayout>
@@ -403,11 +416,29 @@
             android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
             android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Jačina vibracije na satu" android:textColor="@color/text_primary" android:textStyle="bold" android:textSize="15sp" android:layout_marginBottom="8dp" />
+            <LinearLayout android:id="@+id/alarmSegments" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/alarmGentle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="0dp" android:text="Blago" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/alarmNormal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Normalno" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/alarmStrong" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Jako" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            </LinearLayout>
+            <TextView android:id="@+id/alarmHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:textSize="13sp" android:textColor="@color/text_secondary" />
+            <Button android:id="@+id/tryOnWatchButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginTop="10dp" android:text="Isprobaj na satu" android:textAllCaps="false"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            <TextView android:id="@+id/alarmModeLabel" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Režim alarma na satu"
                 android:textColor="@color/text_primary" android:textStyle="bold" android:textSize="15sp" />
             <Spinner android:id="@+id/alertModeSpinner" android:layout_width="match_parent"
                 android:layout_height="48dp" android:layout_marginTop="4dp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/alarmModeNote" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Izaberi broj upozorenja ili prilagodi razmak i pauzu."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
             <Button android:id="@+id/customAlarmButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
@@ -415,13 +446,13 @@
                 android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
             <TextView android:id="@+id/customAlarmSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="7dp" android:text="3 obaveštenja · 16 s · 60 s" android:textColor="@color/text_secondary" android:textSize="14sp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/alarmWindowNote" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="7dp" android:text="Alarmi tokom podešenog intervala" android:textColor="@color/text_secondary" android:textSize="14sp" />
             <Switch android:id="@+id/smartFollowupsSwitch" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp"
                 android:text="Pametni nastavak alarma (eksperimentalno)" android:textColor="@color/text_primary"
                 android:textSize="14sp" android:checked="false" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/smartFollowupsNote" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Opcionalno: prekini dodatne alarme ako AI ne detektuje hrkanje 10 s uz kontinuiranu analizu. Prvi alarm i maksimum režima ostaju isti. Važi od sledeće sesije."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
             <Switch android:id="@+id/phoneVibrationSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
@@ -440,7 +471,7 @@
                 android:textSize="14sp" android:textColor="@color/text_primary" android:checked="false" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="8dp" android:textSize="12sp"
-                android:text="Privatno, isključeno po defaultu. Samo potvrđeni događaji: do 10 WAV isečaka po sesiji, približno 12 s, najviše 40 ukupno. Snimci mogu sadržati i glasove ljudi pored tebe. Uz saglasnost osoba u prostoriji."
+                android:text="Ostaju samo na telefonu: oko 12 s po događaju, najviše 40 sačuvanih. Mogu da uhvate i glas osobe pored tebe, pa ih uključi uz njenu saglasnost."
                 android:textColor="@color/text_secondary" />
             <TextView android:id="@+id/recordingDescription" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="8dp"
@@ -479,7 +510,7 @@
                 android:layout_height="wrap_content" android:layout_marginTop="9dp"
                 android:text="Import čuva postojeće snimke i dodaje samo nove, do 40 ukupno. Zvučni snimci su privatni."
                 android:textColor="@color/text_secondary" android:textSize="12sp" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            <TextView android:id="@+id/statsOnlyTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="18dp" android:text="Samo statistika"
                 android:textStyle="bold" android:textSize="15sp"
                 android:textColor="@color/text_primary" />

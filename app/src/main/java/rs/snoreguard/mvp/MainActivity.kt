@@ -956,7 +956,11 @@ class MainActivity : Activity() {
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
             R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
-            R.id.trendsToggle, R.id.comparisonDetails).forEach {
+            R.id.trendsToggle, R.id.comparisonDetails,
+            R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
+            R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
+            R.id.alarmWindowNote, R.id.smartFollowupsSwitch, R.id.smartFollowupsNote,
+            R.id.statsOnlyTitle, R.id.backupButton, R.id.restoreButton, R.id.exportCsvButton, R.id.exportStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(advanced)
         }
         if (!advanced && sectionStates[R.id.trendsPanel] != true) {
@@ -2289,6 +2293,7 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?,
                                         position: Int, id: Long) {
                 settings.sensitivity = sensitivities[position]
+                renderSegments()
             }
         }
         val modes = AlertMode.values()
@@ -2307,8 +2312,65 @@ class MainActivity : Activity() {
                     settings.alertMode = modes[position]
                     configureTestBurst()
                 }
+                renderSegments()
             }
         }
+        setupSegments()
+    }
+
+    /** Simple-mode choices that drive the same settings as the Advanced-mode spinners. */
+    private fun setupSegments() {
+        listOf(R.id.sensLow to Sensitivity.LOW, R.id.sensNormal to Sensitivity.NORMAL, R.id.sensHigh to Sensitivity.HIGH)
+            .forEach { (id, value) ->
+                findViewById<Button>(id).setOnClickListener {
+                    settings.sensitivity = value
+                    sensitivitySpinner.setSelection(value.ordinal)
+                    renderSegments()
+                }
+            }
+        listOf(R.id.alarmGentle to AlertMode.GENTLE, R.id.alarmNormal to AlertMode.NORMAL, R.id.alarmStrong to AlertMode.STRONG)
+            .forEach { (id, mode) ->
+                findViewById<Button>(id).setOnClickListener {
+                    if (::manualBurst.isInitialized && manualBurst.isRunning) return@setOnClickListener
+                    settings.alertMode = mode
+                    alertModeSpinner.setSelection(mode.ordinal)
+                    configureTestBurst()
+                    renderSegments()
+                }
+            }
+        findViewById<Button>(R.id.tryOnWatchButton).setOnClickListener {
+            findViewById<Button>(R.id.testBurstButton).performClick()
+            Toast.makeText(this, "Šaljem probnu vibraciju na sat. Ostavi aplikaciju otvorenu.", Toast.LENGTH_LONG).show()
+        }
+        renderSegments()
+    }
+
+    private fun renderSegments() {
+        fun paint(id: Int, on: Boolean) = findViewById<Button>(id).apply {
+            setBackgroundResource(if (on) R.drawable.bg_primary else R.drawable.bg_secondary)
+            setTextColor(getColor(if (on) R.color.button_text else R.color.text_primary))
+            isSelected = on
+            contentDescription = text.toString() + if (on) ", izabrano" else ""
+        }
+        val sensitivity = settings.sensitivity
+        paint(R.id.sensLow, sensitivity == Sensitivity.LOW)
+        paint(R.id.sensNormal, sensitivity == Sensitivity.NORMAL)
+        paint(R.id.sensHigh, sensitivity == Sensitivity.HIGH)
+        findViewById<TextView>(R.id.sensitivityHint).text = when (sensitivity) {
+            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih buđenja, ali može da propusti tiše hrkanje."
+            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih buđenja."
+            Sensitivity.HIGH -> "Hvata i tiše hrkanje. Najmanje propušta, ali češće reaguje na ventilator, TV ili govor."
+        }
+        val mode = settings.alertMode
+        val plan = settings.alarmPlan
+        paint(R.id.alarmGentle, mode == AlertMode.GENTLE)
+        paint(R.id.alarmNormal, mode == AlertMode.NORMAL)
+        paint(R.id.alarmStrong, mode == AlertMode.STRONG)
+        findViewById<TextView>(R.id.alarmHint).text = when (mode) {
+            AlertMode.GENTLE -> "Jedno obaveštenje na satu."
+            AlertMode.NORMAL -> "Dva obaveštenja u razmaku od ${plan.intervalSeconds} s."
+            AlertMode.STRONG -> "Tri obaveštenja u razmaku od ${plan.intervalSeconds} s."
+        } + " Sledeće buđenje najranije posle ${plan.cooldownSeconds} s."
     }
 
     private fun refreshReadiness() {
