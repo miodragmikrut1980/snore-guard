@@ -32,6 +32,7 @@ object NightReport {
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 13f }
                 var y = 46f
                 fun line(text: String, size: Float = 13f) {
+                    if (y > 826f) return // one page per night; never draw past the paper
                     paint.textSize = size
                     canvas.drawText(text, 36f, y, paint)
                     y += size + 10f
@@ -56,6 +57,22 @@ object NightReport {
                     line("Indeks hrkanja (0–100): " + (result.score?.toString() ?: "nedovoljno podataka"))
                 } else line("Normalizovani pokazatelji nisu dostupni.")
                 if (item.has("inferenceGaps5s")) line("AI zastoji preko 5 s: " + item.optInt("inferenceGaps5s"))
+                if (item.has(SessionStore.PAUSE_COUNT)) {
+                    val pauses = item.optJSONArray(SessionStore.PAUSES)
+                    val rows = (0 until (pauses?.length() ?: 0)).mapNotNull { pauses?.optJSONArray(it) }
+                    val count = item.optInt(SessionStore.PAUSE_COUNT)
+                    line("Tihe pauze od 10 s i duže posle hrkanja: " + count +
+                        (rows.maxOfOrNull { it.optInt(1) }?.let { " | najduža " + it + " s" } ?: "") +
+                        (result?.takeIf { it.analysedHours > 0 }?.let { " | " + decimal(count / it.analysedHours) + " na analizirani sat" } ?: ""))
+                    if (rows.isNotEmpty()) {
+                        val time = SimpleDateFormat("HH:mm", Locale.ROOT)
+                        rows.take(16).chunked(8).forEach { chunk ->
+                            line(chunk.joinToString("   ") { time.format(Date(start + it.optLong(0) * 1000L)) + " (" + it.optInt(1) + " s)" }, 10f)
+                        }
+                    }
+                    line("Pauza = tišina posle hrkanja, završena hrkom, uzdahom ili glasnim zvukom.", 10f)
+                    line("Akustička procena telefona, nije medicinsko merenje disanja.", 10f)
+                }
                 val response = AlertResponseRecord.read(item)
                 if (response != null) {
                     line("Reakcije u 60 s: procenjene " + response.assessed + ", nepouzdane " + response.inconclusive, 11f)

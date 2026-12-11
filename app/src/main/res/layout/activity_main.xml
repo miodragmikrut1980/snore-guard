@@ -95,6 +95,14 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+            <TextView android:id="@+id/nightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                android:textSize="14sp" android:textColor="@color/text_primary"/>
+            <rs.snoreguard.mvp.PauseStripView android:id="@+id/nightPauses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
+                android:textSize="12sp" android:textColor="@color/text_secondary"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <LinearLayout android:id="@+id/nightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
         </LinearLayout>
@@ -205,6 +213,14 @@
             <rs.snoreguard.mvp.EpisodesView android:id="@+id/selectedNightEpisodes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+            <TextView android:id="@+id/selectedNightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                android:textSize="14sp" android:textColor="@color/text_primary"/>
+            <rs.snoreguard.mvp.PauseStripView android:id="@+id/selectedNightPauses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
+                android:textSize="12sp" android:textColor="@color/text_secondary"/>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <LinearLayout android:id="@+id/selectedNightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>

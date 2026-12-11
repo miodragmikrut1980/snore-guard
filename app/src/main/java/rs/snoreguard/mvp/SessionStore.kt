@@ -14,6 +14,9 @@ class SessionStore(context: Context) {
         private val lock = Any()
         const val MAX_HISTORY = 365
         const val MAX_BACKUP_BYTES = SessionIntegrity.MAX_BACKUP_BYTES
+        const val PAUSES = "pausesV1"
+        const val PAUSE_COUNT = "pauseCountV1"
+        const val MAX_PAUSES = 300
     }
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("snoreguard_sessions", Context.MODE_PRIVATE)
@@ -65,6 +68,7 @@ class SessionStore(context: Context) {
             .put("hourly", JSONObject())
             .put("hourlyNotifications", JSONObject())
             .put("eventOffsetsV1", "").put("notificationOffsetsV1", "")
+            .put(PAUSE_COUNT, 0)
             .put("windowStart", windowStart)
             .put("windowEnd", windowEnd)
             .put("isTest", isTest)
@@ -199,12 +203,44 @@ class SessionStore(context: Context) {
         r.put("maxObservedStallMs", maxOf(r.optLong("maxObservedStallMs"), incident.elapsedMs))
     }
 
+    /** One quiet pause after snoring (wellness heuristic, see [PauseDetector]); stored as [offset s, duration s, ending]. */
+    fun recordPause(startMillis: Long, durationMs: Long, ending: Int) = synchronized(lock) {
+        val active = activeOrNull() ?: return@synchronized
+        val start = active.optLong("start")
+        if (start <= 0 || startMillis < start) return@synchronized
+        active.put(PAUSE_COUNT, active.optInt(PAUSE_COUNT) + 1)
+        val list = active.optJSONArray(PAUSES) ?: JSONArray()
+        if (list.length() < MAX_PAUSES) {
+            list.put(JSONArray().put((startMillis - start) / 1000L).put((durationMs / 1000L).coerceIn(10L, 120L)).put(ending))
+            active.put(PAUSES, list)
+        }
+        live.edit().putString("active", active.toString()).apply()
+    }
+
+    private fun validatePauses(obj: JSONObject) {
+        if (!obj.has(PAUSES) && !obj.has(PAUSE_COUNT)) return
+        val count = (obj.opt(PAUSE_COUNT) as? Number)?.toDouble() ?: 0.0
+        require(count.isFinite() && count % 1.0 == 0.0 && count in 0.0..100_000.0) { "Neispravan broj pauza." }
+        val list = obj.optJSONArray(PAUSES) ?: return
+        require(list.length() <= MAX_PAUSES && list.length() <= count) { "Neispravne pauze." }
+        val duration = (obj.optLong("end") - obj.optLong("start")) / 1000L
+        for (i in 0 until list.length()) {
+            val row = list.optJSONArray(i) ?: error("Neispravne pauze.")
+            require(row.length() == 3) { "Neispravne pauze." }
+            val offset = (row.opt(0) as? Number)?.toLong() ?: error("Neispravne pauze.")
+            val seconds = (row.opt(1) as? Number)?.toLong() ?: error("Neispravne pauze.")
+            val ending = (row.opt(2) as? Number)?.toInt() ?: error("Neispravne pauze.")
+            require(offset in 0..maxOf(0L, duration) && seconds in 10L..120L && ending in 1..3) { "Neispravne pauze." }
+        }
+    }
+
     private fun recordOffset(active: JSONObject, key: String, timestamp: Long, limit: Int) {
         val start = active.optLong("start")
         if (start <= 0 || timestamp < start) return
         active.put(key, SleepTimeline.append(active.optString(key), (timestamp-start)/1000L, limit))
     }
     private fun validateOffsets(obj: JSONObject) {
+        validatePauses(obj)
         if (obj.has("cooldownEpisodesV1")) {
             val count = (obj.opt("cooldownEpisodesV1") as? Number)?.toDouble()
                 ?: throw IllegalArgumentException("Neispravan broj hrkaja tokom pauze.")

@@ -749,6 +749,25 @@ class MainActivity : Activity() {
             }
         }
         findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
+        val isLatestCard = cardId == R.id.nightCard
+        val pauseSummary = findViewById<TextView>(if (isLatestCard) R.id.nightPausesSummary else R.id.selectedNightPausesSummary)
+        val pauseStrip = findViewById<PauseStripView>(if (isLatestCard) R.id.nightPauses else R.id.selectedNightPauses)
+        if (!item.has(SessionStore.PAUSE_COUNT)) {
+            pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
+            pauseStrip.show(emptyList(), start, end)
+        } else {
+            val list = item.optJSONArray(SessionStore.PAUSES)
+            val marks = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONArray(it) }.map {
+                PauseStripView.Mark(((it.optLong(0) * 1000.0) / (end - start).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f), it.optInt(1))
+            }
+            val count = item.optInt(SessionStore.PAUSE_COUNT)
+            val hours = metrics?.analysedHours ?: ((end - start) / 3_600_000.0)
+            pauseSummary.text = if (count == 0) "Nije bilo tihih pauza od 10 s i duže posle hrkanja." else
+                "$count pauza" +
+                (if (hours > 0.5) " · " + NightReport.decimal(count / hours) + " na sat" else "") +
+                (marks.maxOfOrNull { it.seconds }?.let { " · najduža $it s" } ?: "")
+            pauseStrip.show(marks, start, end)
+        }
         if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
     }
 

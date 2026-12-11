@@ -1,3 +1,9 @@
+## v1.0.0-rc.23 — Pauses after snoring (wellness)
+
+- New acoustic heuristic: quiet stretches of 10–120 s that start within 3 s after detected snoring and end with snoring, a gasp/snort (YAMNet 39/41) or a loud sound. "Quiet" = no snoring, low YAMNet breathing/gasp/snort scores and a level near an adaptive room noise floor. Digital silence (microphone taken by a call) never counts.
+- Night report shows count, per analysed hour, longest pause and a time strip; the doctor PDF lists them. Stored as `pausesV1` (up to 300) and `pauseCountV1`; validated on import.
+- Wellness wording only: not a diagnosis and not a measure of breathing. Not clinically validated.
+
 ## v1.0.0-rc.22 — More charts
 
 - Night report: longest snoring episodes on the night's time axis, with whether an alarm settled them.

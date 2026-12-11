@@ -247,3 +247,40 @@ class EpisodesView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
     }
 }
+
+/** Quiet pauses after snoring on the night's time axis; taller tick = longer pause (10–120 s). */
+class PauseStripView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : ChartView(context, attrs) {
+    data class Mark(val fraction: Float, val seconds: Int)
+    private var marks: List<Mark> = emptyList()
+    private var start = 0L
+    private var end = 0L
+    fun show(value: List<Mark>, from: Long, to: Long) {
+        if (value == marks && from == start && to == end) return
+        marks = value; start = from; end = to
+        contentDescription = if (value.isEmpty()) "Nije bilo tihih pauza posle hrkanja" else
+            "${value.size} tihih pauza posle hrkanja, najduža ${value.maxOf { it.seconds }} sekundi"
+        invalidate()
+    }
+    override fun onMeasure(w: Int, h: Int) = measured(w, h, 56 * d + 8 * d + 12 * sp)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (end <= start) return
+        val bottom = 56 * d
+        paint.style = Paint.Style.FILL
+        paint.color = level(0)
+        canvas.drawRoundRect(RectF(0f, bottom - 4 * d, width.toFloat(), bottom), 2 * d, 2 * d, paint)
+        paint.color = level(3)
+        marks.forEach { m ->
+            val x = (width * m.fraction).coerceIn(2 * d, width - 2 * d)
+            val h = 12 * d + (40 * d) * ((m.seconds - 10).coerceIn(0, 110) / 110f)
+            canvas.drawRoundRect(RectF(x - 2 * d, bottom - h, x + 2 * d, bottom), 2 * d, 2 * d, paint)
+        }
+        text(11f, secondary)
+        val zone = java.time.ZoneId.systemDefault()
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+        val y = bottom + 8 * d + 11 * sp
+        canvas.drawText(java.time.Instant.ofEpochMilli(start).atZone(zone).format(fmt), 0f, y, paint)
+        text(11f, secondary, align = Paint.Align.RIGHT)
+        canvas.drawText(java.time.Instant.ofEpochMilli(end).atZone(zone).format(fmt), width.toFloat(), y, paint)
+    }
+}
