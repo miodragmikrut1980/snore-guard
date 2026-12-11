@@ -315,6 +315,9 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
         findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
         findViewById<android.view.View>(R.id.readyRow).setOnClickListener { showSetupGuide() }
+        listOf(R.id.nightClipsButton, R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
+            findViewById<android.view.View>(id).setOnClickListener { selectTab(if (id == R.id.clipsBackButton) 1 else 2) }
+        }
         findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
         findViewById<Button>(R.id.appSettingsButton).setOnClickListener {
             startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -459,6 +462,11 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Activity back handling; clips return to Reports first")
+    override fun onBackPressed() {
+        if (currentTab == 2) selectTab(1) else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
     private fun selectTab(index: Int) {
         val scroll = findViewById<android.widget.ScrollView>(R.id.pageScroll)
         if (navigationReady && index != currentTab) tabScroll[currentTab] = scroll.scrollY
@@ -472,13 +480,15 @@ class MainActivity : Activity() {
             if (i == index) android.view.View.VISIBLE else android.view.View.GONE }
         tabs.forEachIndexed { i, id ->
             findViewById<Button>(id).apply {
-                isSelected = i == index
-                setBackgroundResource(if (i == index) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
-                val tint=getColor(if (i == index) R.color.primary else R.color.nav_unselected)
+                // Clips live under Reports: the Reports tab stays highlighted while they are open.
+                val on = i == index || (index == 2 && i == 1)
+                isSelected = on
+                setBackgroundResource(if (on) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
+                val tint=getColor(if (on) R.color.primary else R.color.nav_unselected)
                 setTextColor(tint)
                 compoundDrawableTintList=android.content.res.ColorStateList.valueOf(tint)
                 setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL))
-                contentDescription = text.toString() + if (i == index) ", izabrano" else ""
+                contentDescription = text.toString() + if (on) ", izabrano" else ""
             }
         }
         val generation = ++scrollGeneration
@@ -750,6 +760,10 @@ class MainActivity : Activity() {
         }
         findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
         val isLatestCard = cardId == R.id.nightCard
+        val reactionSeries = response?.series.orEmpty()
+        findViewById<ReactionStripView>(if (isLatestCard) R.id.nightReaction else R.id.selectedNightReaction).show(
+            reactionSeries.mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } },
+            reactionSeries.count { it.outcome == AlertResponseTracker.Outcome.CONTINUED })
         val pauseSummary = findViewById<TextView>(if (isLatestCard) R.id.nightPausesSummary else R.id.selectedNightPausesSummary)
         val pauseStrip = findViewById<PauseStripView>(if (isLatestCard) R.id.nightPauses else R.id.selectedNightPauses)
         if (!item.has(SessionStore.PAUSE_COUNT)) {
@@ -1175,8 +1189,11 @@ class MainActivity : Activity() {
         findViewById<WatchEffectView>(R.id.watchEffect).show(
             TrendCharts.watchSummary(periodRows.map { it.optInt("episodes") }, periodRows.mapNotNull { AlertResponseRecord.read(it) }),
             periodRows.size)
+        val periodMedian = TrendCharts.median(periodRows.flatMap { row ->
+            AlertResponseRecord.read(row)?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } } })
         findViewById<TextView>(R.id.watchEffectPeriod).text =
-            "Poslednjih $trendDays dana · ${periodRows.size} noći. Povezanost u vremenu, ne dokaz uzroka."
+            "Poslednjih $trendDays dana · ${periodRows.size} noći" +
+            (periodMedian?.let { " · medijana do tišine $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
         val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
         val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
             val hourly = row.optJSONObject("hourly")

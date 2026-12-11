@@ -95,6 +95,9 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:text="Vreme do tišine posle vibracije" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+            <rs.snoreguard.mvp.ReactionStripView android:id="@+id/nightReaction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <TextView android:id="@+id/nightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
                 android:textSize="14sp" android:textColor="@color/text_primary"/>
@@ -102,6 +105,9 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
                 android:textSize="12sp" android:textColor="@color/text_secondary"/>
+            <Button android:id="@+id/nightClipsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginTop="16dp" android:text="Preslušaj snimke" android:textAllCaps="false" android:textSize="15sp"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <LinearLayout android:id="@+id/nightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
@@ -214,6 +220,9 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:text="Vreme do tišine posle vibracije" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+            <rs.snoreguard.mvp.ReactionStripView android:id="@+id/selectedNightReaction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <TextView android:id="@+id/selectedNightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
                 android:textSize="14sp" android:textColor="@color/text_primary"/>
@@ -221,6 +230,9 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
                 android:textSize="12sp" android:textColor="@color/text_secondary"/>
+            <Button android:id="@+id/selectedNightClipsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginTop="16dp" android:text="Preslušaj snimke" android:textAllCaps="false" android:textSize="15sp"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                 android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
             <LinearLayout android:id="@+id/selectedNightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
@@ -359,8 +371,11 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/pageClips" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone">
+        <Button android:id="@+id/clipsBackButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="8dp" android:text="‹  Izveštaji" android:textAllCaps="false" android:textSize="15sp"
+            android:textColor="@color/text_primary" android:background="?android:attr/selectableItemBackground" android:paddingHorizontal="4dp" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:text="Audio biblioteka" android:fontFamily="sans-serif-medium"
+            android:layout_marginTop="4dp" android:text="Snimci" android:fontFamily="sans-serif-medium"
             android:textColor="@color/text_primary" android:textSize="23sp" />
 
         <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -584,19 +599,19 @@
         android:orientation="horizontal" android:background="@color/card" android:elevation="0dp" android:paddingHorizontal="10dp" android:paddingVertical="10dp">
         <Button android:id="@+id/tabMonitor" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
-            android:text="Praćenje" android:textSize="12sp" android:textAllCaps="false"
+            android:text="Noć" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_monitor" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
         <Button android:id="@+id/tabStats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
-            android:text="Statistika" android:textSize="12sp" android:textAllCaps="false"
+            android:text="Izveštaji" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_stats" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
-        <Button android:id="@+id/tabClips" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
+        <Button android:id="@+id/tabClips" android:visibility="gone" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
             android:text="Snimci" android:textSize="12sp" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_clips" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
         <Button android:id="@+id/tabSettings" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="64dp"
             android:layout_marginHorizontal="2dp" android:minWidth="0dp" android:paddingHorizontal="2dp"
-            android:text="Podešavanja" android:textSize="10sp" android:maxLines="1" android:textAllCaps="false"
+            android:text="Podešavanja" android:textSize="12sp" android:maxLines="1" android:textAllCaps="false"
             android:textColor="@color/text_primary" android:background="@drawable/bg_nav_unselected" android:drawableTop="@drawable/ic_nav_settings" android:drawablePadding="6dp" android:paddingTop="10dp" android:paddingBottom="8dp" />
     </LinearLayout>
 </LinearLayout>

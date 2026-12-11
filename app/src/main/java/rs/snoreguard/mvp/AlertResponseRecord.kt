@@ -22,7 +22,10 @@ object AlertResponseRecord {
             s.timing?.let { put("timing", encodeTiming(it)) }
             s.series?.let { rows ->
                 val array = JSONArray()
-                rows.forEach { array.put(JSONObject().put("at",it.postedAt).put("outcome",it.outcome.name)) }
+                rows.forEach { row ->
+                    array.put(JSONObject().put("at",row.postedAt).put("outcome",row.outcome.name)
+                        .apply { row.quietAfterMs?.let { put("quietMs", it) } })
+                }
                 put("seriesV1",array)
             }
         }
@@ -47,7 +50,11 @@ object AlertResponseRecord {
                 val at = (row.opt("at") as? Number)?.toDouble() ?: return null
                 if (!at.isFinite() || at !in 1.0..253402300799999.0 || at % 1.0 != 0.0) return null
                 val outcome = AlertResponseTracker.Outcome.values().firstOrNull { it.name == row.optString("outcome") } ?: return null
-                AlertResponseTracker.Series(at.toLong(),outcome)
+                // Optional since rc.24; an implausible value is dropped, never trusted.
+                val quietMs = (row.opt("quietMs") as? Number)?.toDouble()
+                    ?.takeIf { it.isFinite() && it % 1.0 == 0.0 && it in 0.0..AlertResponseTracker.OBSERVE_MS.toDouble() }?.toLong()
+                AlertResponseTracker.Series(at.toLong(), outcome,
+                    quietMs.takeIf { outcome == AlertResponseTracker.Outcome.QUIET || outcome == AlertResponseTracker.Outcome.RETURNED })
             }
             if (rows.zipWithNext().any { it.first.postedAt > it.second.postedAt }) return null
             val totals = rows.groupingBy { it.outcome }.eachCount()

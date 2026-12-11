@@ -284,3 +284,56 @@ class PauseStripView @JvmOverloads constructor(context: Context, attrs: Attribut
         canvas.drawText(java.time.Instant.ofEpochMilli(end).atZone(zone).format(fmt), width.toFloat(), y, paint)
     }
 }
+
+/** One dot per alarm: seconds until snoring went quiet (0–60 s); rings on the right = it continued. */
+class ReactionStripView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : ChartView(context, attrs) {
+    private var settledSeconds: List<Int> = emptyList()
+    private var continued = 0
+    fun show(seconds: List<Int>, continuedCount: Int) {
+        if (seconds == settledSeconds && continuedCount == continued) return
+        settledSeconds = seconds; continued = continuedCount
+        val median = TrendCharts.median(seconds)
+        contentDescription = if (seconds.isEmpty() && continuedCount == 0) "Nema izmerenih reakcija na vibraciju" else
+            "Smirilo se ${seconds.size} puta, medijana ${median ?: "—"} sekundi; nastavilo se $continuedCount puta"
+        invalidate()
+    }
+    override fun onMeasure(w: Int, h: Int) = measured(w, h, 64 * d + 8 * d + 12 * sp)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (settledSeconds.isEmpty() && continued == 0) return empty(canvas, "Nema izmerenih reakcija na vibraciju.")
+        val plotR = width * 0.78f
+        val zoneL = plotR + 8 * d
+        val bottom = 60 * d
+        paint.style = Paint.Style.FILL
+        paint.color = level(0)
+        canvas.drawRoundRect(RectF(zoneL, 0f, width.toFloat(), bottom), 6 * d, 6 * d, paint)
+        paint.color = c(R.color.card_outline)
+        canvas.drawRect(0f, bottom, plotR, bottom + 1 * d, paint)
+        TrendCharts.median(settledSeconds)?.let { m ->
+            val x = plotR * m / 60f
+            paint.color = primary
+            canvas.drawRect(x - 1 * d, 4 * d, x + 1 * d, bottom, paint)
+            text(11f, primary, bold = true, align = if (x > plotR / 2) Paint.Align.RIGHT else Paint.Align.LEFT)
+            canvas.drawText("medijana $m s", if (x > plotR / 2) x - 6 * d else x + 6 * d, 12 * sp, paint)
+        }
+        settledSeconds.forEachIndexed { i, s ->
+            val x = (plotR * s.coerceIn(0, 60) / 60f).coerceIn(6 * d, plotR - 6 * d)
+            val y = bottom - 12 * d - (i % 3) * 14 * d
+            paint.style = Paint.Style.FILL; paint.color = c(R.color.card); canvas.drawCircle(x, y, 7 * d, paint)
+            paint.color = c(R.color.chart_ok); canvas.drawCircle(x, y, 5 * d, paint)
+        }
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = c(R.color.chart_warn)
+        repeat(continued.coerceAtMost(12)) { i ->
+            val x = zoneL + 10 * d + (i % 4) * 14 * d
+            val y = bottom - 12 * d - (i / 4) * 14 * d
+            if (x < width - 4 * d) canvas.drawCircle(x, y, 4.5f * d, paint)
+        }
+        paint.style = Paint.Style.FILL
+        text(11f, secondary)
+        val y = bottom + 8 * d + 11 * sp
+        canvas.drawText("0 s", 0f, y, paint)
+        text(11f, secondary, align = Paint.Align.CENTER); canvas.drawText("30 s", plotR / 2, y, paint)
+        text(11f, secondary, align = Paint.Align.RIGHT); canvas.drawText("60 s", plotR, y, paint)
+        text(11f, secondary, align = Paint.Align.CENTER); canvas.drawText("nastavilo", (zoneL + width) / 2, y, paint)
+    }
+}

@@ -1,3 +1,8 @@
+## v1.0.0-rc.24 — Time to quiet and three-tab navigation
+
+- Each alarm series now stores how long it took until snoring went quiet (`seriesV1[].quietMs`, optional, ignored if implausible). The night report shows a dot per alarm on 0–60 s with the median; Trends shows the period median.
+- Navigation: Noć · Izveštaji · Podešavanja. Recordings open from the night report ("Preslušaj snimke") and return to Reports with the back button or "‹ Izveštaji".
+
 ## v1.0.0-rc.23 — Pauses after snoring (wellness)
 
 - New acoustic heuristic: quiet stretches of 10–120 s that start within 3 s after detected snoring and end with snoring, a gasp/snort (YAMNet 39/41) or a loud sound. "Quiet" = no snoring, low YAMNet breathing/gasp/snort scores and a level near an adaptive room noise floor. Digital silence (microphone taken by a call) never counts.

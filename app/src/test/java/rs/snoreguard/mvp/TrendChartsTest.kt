@@ -62,4 +62,10 @@ class TrendChartsTest {
         assertEquals(2, s.noReturn10m)
         assertEquals(67, s.settledPercent)
     }
+
+    @Test fun medianHandlesOddEvenAndEmpty() {
+        assertNull(TrendCharts.median(emptyList()))
+        assertEquals(18, TrendCharts.median(listOf(30, 8, 18)))
+        assertEquals(15, TrendCharts.median(listOf(10, 20, 8, 40)))
+    }
 }
