@@ -1,3 +1,9 @@
+## v1.0.0-rc.25 — Android 16 target and calmer Trends
+
+- Targets and compiles against Android 16 (API 36), which Google Play now requires. Back from Recordings uses the Android 13+ back callback, so it keeps working with predictive back.
+- Trends no longer draws cards inside a card: the period switch, each chart and the adaptive AI block are separate cards. The adaptive AI card shows only in the advanced view.
+- CI can sign debug builds with one stable key (secret `SNOREGUARD_DEBUG_KEYSTORE_B64`), so a new APK installs over the old one without losing data.
+
 ## v1.0.0-rc.24 — Time to quiet and three-tab navigation
 
 - Each alarm series now stores how long it took until snoring went quiet (`seriesV1[].quietMs`, optional, ignored if implausible). The night report shows a dot per alarm on 0–60 s with the median; Trends shows the period median.

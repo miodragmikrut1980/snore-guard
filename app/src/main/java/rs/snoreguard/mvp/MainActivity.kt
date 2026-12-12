@@ -462,9 +462,27 @@ class MainActivity : Activity() {
         }
     }
 
+    // Below Android 13 the back key still arrives here.
     @Deprecated("Activity back handling; clips return to Reports first")
     override fun onBackPressed() {
         if (currentTab == 2) selectTab(1) else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    // Android 13+ (and always on 16 with targetSdk 36): claim back only while recordings are open,
+    // so the system back gesture still leaves the app from the main tabs.
+    private var clipsBackCallback: android.window.OnBackInvokedCallback? = null
+
+    private fun updateClipsBackCallback() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val dispatcher = onBackInvokedDispatcher
+        if (currentTab == 2 && clipsBackCallback == null) {
+            clipsBackCallback = android.window.OnBackInvokedCallback { selectTab(1) }.also {
+                dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
+            }
+        } else if (currentTab != 2) {
+            clipsBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
+            clipsBackCallback = null
+        }
     }
 
     private fun selectTab(index: Int) {
@@ -474,6 +492,7 @@ class MainActivity : Activity() {
         if (index != 1) clearSleep()
         currentTab = index
         navigationReady = true
+        updateClipsBackCallback()
         val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings)
         val tabs = listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings)
         pages.forEachIndexed { i, id -> findViewById<android.view.View>(id).visibility =
@@ -1015,7 +1034,7 @@ class MainActivity : Activity() {
         }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
         listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
-            R.id.advancedTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
+            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
         if (advanced) return
         listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
             R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->

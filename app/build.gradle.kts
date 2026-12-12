@@ -21,14 +21,14 @@ val privateReleaseConfigured = listOf(
 
 android {
     namespace = "rs.snoreguard.mvp"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "rs.snoreguard.mvp"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 173
-        versionName = "1.0.0-rc.24"
+        targetSdk = 36
+        versionCode = 174
+        versionName = "1.0.0-rc.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
