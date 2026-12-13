@@ -19,12 +19,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install API 35 using preinstalled Android SDK
+      - name: Install API 36 using preinstalled Android SDK
         run: |
           SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
           test -n "$SDKMANAGER" || { echo 'Android cmdline tools are missing on runner'; exit 1; }
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Use the stable debug key when configured
+        # Same key on every build, so a new APK installs over the old one and keeps the nights.
+        # The secret holds a base64 debug.keystore (alias androiddebugkey, password android).
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.SNOREGUARD_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            STORE="$RUNNER_TEMP/snoreguard-debug.keystore"
+            printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$STORE"
+            echo "SNOREGUARD_DEBUG_STORE_FILE=$STORE" >> "$GITHUB_ENV"
+            echo "Stable debug key installed."
+          else
+            echo "No SNOREGUARD_DEBUG_KEYSTORE_B64 secret; the runner makes a new debug key."
+          fi
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Compile and unit tests
@@ -35,8 +49,9 @@ jobs:
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
-          SDK="${ANDROID_HOME}/build-tools/35.0.0"
+          SDK="${ANDROID_HOME}/build-tools/36.0.0"
           "$SDK/apksigner" verify --verbose --print-certs "$APK" > apk-identity.txt
+          grep -m1 "certificate SHA-256" apk-identity.txt
           "$SDK/aapt" dump badging "$APK" | grep '^package:' >> apk-identity.txt
           sha256sum "$APK" >> apk-identity.txt
       - name: Upload APK identity report

@@ -14,9 +14,29 @@ class SessionStore(context: Context) {
         private val lock = Any()
         const val MAX_HISTORY = 365
         const val MAX_BACKUP_BYTES = SessionIntegrity.MAX_BACKUP_BYTES
+        const val PAUSES = "pausesV1"
+        const val PAUSE_COUNT = "pauseCountV1"
+        const val MAX_PAUSES = 300
     }
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("snoreguard_sessions", Context.MODE_PRIVATE)
+    /**
+     * The live session and last error live in their own small file. SharedPreferences rewrites
+     * a whole file on every apply(), so keeping them next to up to 365 nights of history meant
+     * rewriting the full history every few seconds all night.
+     */
+    private val live = context.getSharedPreferences("snoreguard_active", Context.MODE_PRIVATE)
+
+    init {
+        synchronized(lock) {
+            if (prefs.contains("active") || prefs.contains("error")) {
+                val editor = live.edit()
+                prefs.getString("active", null)?.let { if (!live.contains("active")) editor.putString("active", it) }
+                prefs.getString("error", null)?.let { if (!live.contains("error")) editor.putString("error", it) }
+                if (editor.commit()) prefs.edit().remove("active").remove("error").commit()
+            }
+        }
+    }
 
     fun begin(
         sensitivity: Sensitivity = Sensitivity.HIGH,
@@ -48,6 +68,7 @@ class SessionStore(context: Context) {
             .put("hourly", JSONObject())
             .put("hourlyNotifications", JSONObject())
             .put("eventOffsetsV1", "").put("notificationOffsetsV1", "")
+            .put(PAUSE_COUNT, 0)
             .put("windowStart", windowStart)
             .put("windowEnd", windowEnd)
             .put("isTest", isTest)
@@ -66,7 +87,7 @@ class SessionStore(context: Context) {
             .put("modelActive", false)
             .put("alertResponse", AlertResponseRecord.encode(AlertResponseTracker.Snapshot()))
             .put("smartFollowups", Settings(appContext).smartFollowups && !isTest)
-        prefs.edit().putString("active", active.toString()).putString("error", "").apply()
+        live.edit().putString("active", active.toString()).putString("error", "").apply()
     }
 
     fun update(
@@ -91,7 +112,7 @@ class SessionStore(context: Context) {
             .put("modelActive", modelActive)
         responseSnapshot?.let { active.put("alertResponse", AlertResponseRecord.encode(it)) }
         adaptiveSnapshot?.let { active.put("adaptiveStats", AdaptiveDecisionStats.encode(it)) }
-        prefs.edit().putString("active", active.toString()).apply()
+        live.edit().putString("active", active.toString()).apply()
     }
 
     /**
@@ -107,7 +128,7 @@ class SessionStore(context: Context) {
         histogram.put(key, histogram.optInt(key, 0) + 1)
         active.put("hourly", histogram)
         recordOffset(active, "eventOffsetsV1", timestampMillis, SleepTimeline.SNORE_LIMIT)
-        prefs.edit().putString("active", active.toString()).apply()
+        live.edit().putString("active", active.toString()).apply()
     }
 
     /** Actual posted notifications (up to three per confirmed alert series). */
@@ -119,7 +140,7 @@ class SessionStore(context: Context) {
         histogram.put(key, histogram.optInt(key, 0) + 1)
         active.put("hourlyNotifications", histogram)
         recordOffset(active, "notificationOffsetsV1", System.currentTimeMillis(), SleepTimeline.ALERT_LIMIT)
-        prefs.edit().putString("active", active.toString()).apply()
+        live.edit().putString("active", active.toString()).apply()
     }
 
     fun recordPlannedSeries(steps: Int) = synchronized(lock) {
@@ -128,7 +149,7 @@ class SessionStore(context: Context) {
         val counts = active.optJSONObject("plannedSeriesV1") ?: return@synchronized
         val key = steps.toString()
         counts.put(key, counts.optInt(key)+1)
-        prefs.edit().putString("active",active.toString()).apply()
+        live.edit().putString("active",active.toString()).apply()
     }
 
     private fun encodeAlarmPlan(plan: AlarmPlan): JSONObject = JSONObject()
@@ -152,7 +173,7 @@ class SessionStore(context: Context) {
         val r = active.optJSONObject("reliabilityV1") ?: return@synchronized
         change(r)
         active.put("reliabilityV1", r)
-        prefs.edit().putString("active", active.toString()).apply()
+        live.edit().putString("active", active.toString()).apply()
     }
 
     /** Time Android delivered silence because a call or another app took the microphone (API 29+). */
@@ -182,12 +203,44 @@ class SessionStore(context: Context) {
         r.put("maxObservedStallMs", maxOf(r.optLong("maxObservedStallMs"), incident.elapsedMs))
     }
 
+    /** One quiet pause after snoring (wellness heuristic, see [PauseDetector]); stored as [offset s, duration s, ending]. */
+    fun recordPause(startMillis: Long, durationMs: Long, ending: Int) = synchronized(lock) {
+        val active = activeOrNull() ?: return@synchronized
+        val start = active.optLong("start")
+        if (start <= 0 || startMillis < start) return@synchronized
+        active.put(PAUSE_COUNT, active.optInt(PAUSE_COUNT) + 1)
+        val list = active.optJSONArray(PAUSES) ?: JSONArray()
+        if (list.length() < MAX_PAUSES) {
+            list.put(JSONArray().put((startMillis - start) / 1000L).put((durationMs / 1000L).coerceIn(10L, 120L)).put(ending))
+            active.put(PAUSES, list)
+        }
+        live.edit().putString("active", active.toString()).apply()
+    }
+
+    private fun validatePauses(obj: JSONObject) {
+        if (!obj.has(PAUSES) && !obj.has(PAUSE_COUNT)) return
+        val count = (obj.opt(PAUSE_COUNT) as? Number)?.toDouble() ?: 0.0
+        require(count.isFinite() && count % 1.0 == 0.0 && count in 0.0..100_000.0) { "Neispravan broj pauza." }
+        val list = obj.optJSONArray(PAUSES) ?: return
+        require(list.length() <= MAX_PAUSES && list.length() <= count) { "Neispravne pauze." }
+        val duration = (obj.optLong("end") - obj.optLong("start")) / 1000L
+        for (i in 0 until list.length()) {
+            val row = list.optJSONArray(i) ?: error("Neispravne pauze.")
+            require(row.length() == 3) { "Neispravne pauze." }
+            val offset = (row.opt(0) as? Number)?.toLong() ?: error("Neispravne pauze.")
+            val seconds = (row.opt(1) as? Number)?.toLong() ?: error("Neispravne pauze.")
+            val ending = (row.opt(2) as? Number)?.toInt() ?: error("Neispravne pauze.")
+            require(offset in 0..maxOf(0L, duration) && seconds in 10L..120L && ending in 1..3) { "Neispravne pauze." }
+        }
+    }
+
     private fun recordOffset(active: JSONObject, key: String, timestamp: Long, limit: Int) {
         val start = active.optLong("start")
         if (start <= 0 || timestamp < start) return
         active.put(key, SleepTimeline.append(active.optString(key), (timestamp-start)/1000L, limit))
     }
     private fun validateOffsets(obj: JSONObject) {
+        validatePauses(obj)
         if (obj.has("cooldownEpisodesV1")) {
             val count = (obj.opt("cooldownEpisodesV1") as? Number)?.toDouble()
                 ?: throw IllegalArgumentException("Neispravan broj hrkaja tokom pauze.")
@@ -209,11 +262,11 @@ class SessionStore(context: Context) {
     fun saveFinalResponse(snapshot: AlertResponseTracker.Snapshot) = synchronized(lock) {
         val active = activeOrNull() ?: return@synchronized
         active.put("alertResponse", AlertResponseRecord.encode(snapshot))
-        prefs.edit().putString("active", active.toString()).apply()
+        live.edit().putString("active", active.toString()).apply()
     }
 
     fun fail(message: String) = synchronized(lock) {
-        prefs.edit().putString("error", message.take(220)).apply()
+        live.edit().putString("error", message.take(220)).apply()
     }
 
     fun finish(reason: String = "Završeno", recovered: Boolean = false) = synchronized(lock) {
@@ -230,24 +283,34 @@ class SessionStore(context: Context) {
         active.put("end",end).put("stopReason",reason)
         if(recovered) active.put("endEstimated",true)
         if (active.optBoolean("isTest", false)) {
-            check(prefs.edit().remove("active").commit()) { "Ne mogu da završim test." }
+            check(live.edit().remove("active").commit()) { "Ne mogu da završim test." }
             return@synchronized
         }
         AlertResponseRecord.finishInterrupted(active)
         val history = safeArray(prefs.getString("history", "[]"))
         val merged = JSONArray()
         merged.put(active)
-        for (i in 0 until minOf(MAX_HISTORY - 1, history.length())) history.optJSONObject(i)?.let { merged.put(it) }
-        check(prefs.edit().remove("active").putString("history", merged.toString()).commit()) {
+        val startKey = active.optLong("start")
+        var kept = 0
+        // A crash between the two commits below leaves the night in history and in "active";
+        // finishing it again must replace that copy, not duplicate it.
+        for (i in 0 until history.length()) {
+            val row = history.optJSONObject(i) ?: continue
+            if (row.optLong("start") == startKey) continue
+            if (kept++ >= MAX_HISTORY - 1) break
+            merged.put(row)
+        }
+        check(prefs.edit().putString("history", merged.toString()).commit()) {
             "Završni upis istorije nije uspeo."
         }
+        check(live.edit().remove("active").commit()) { "Završni upis istorije nije uspeo." }
     }
 
     fun recoverInterrupted() = synchronized(lock) {
         // Called only when the service is not alive. An interrupted process must not
         // be presented as an ongoing microphone recording.
         if (activeOrNull() != null) {
-            prefs.edit().putString("error", "Prethodno praćenje je prekinuo sistem ili je telefon restartovan.").apply()
+            live.edit().putString("error", "Prethodno praćenje je prekinuo sistem ili je telefon restartovan.").apply()
             finish("Sistem je prekinuo praćenje; kraj je poslednji poznati podatak",recovered=true)
         }
     }
@@ -271,7 +334,7 @@ class SessionStore(context: Context) {
     fun active(): JSONObject? = synchronized(lock) { activeOrNull()?.let { JSONObject(it.toString()) } }
     fun history(): JSONArray = synchronized(lock) { safeArray(prefs.getString("history", "[]")) }
     fun historySnapshot(): String = synchronized(lock) { prefs.getString("history", "[]") ?: "[]" }
-    fun error(): String = synchronized(lock) { prefs.getString("error", "") ?: "" }
+    fun error(): String = synchronized(lock) { live.getString("error", "") ?: "" }
 
     /**
      * Export only finished sessions plus user preferences. The active microphone
@@ -559,7 +622,7 @@ class SessionStore(context: Context) {
     }
 
     private fun activeOrNull(): JSONObject? = try {
-        prefs.getString("active", null)?.let { JSONObject(it) }
+        live.getString("active", null)?.let { JSONObject(it) }
     } catch (_: Exception) { null }
 
     private fun safeArray(raw: String?): JSONArray = try {

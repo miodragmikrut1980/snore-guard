@@ -269,6 +269,7 @@ class MonitorService : Service() {
     private fun recordLoop() {
         val engine = SnoreEngine(cooldownMillis = activePlan.cooldownMillis)
         val progressive = ProgressiveAlarm(activePlan)
+        val pauses = PauseDetector()
         var classifier: YamnetSnoreDetector? = null
         var clipCapture: SnoreClipCapture? = null
         var lastScore = 0f
@@ -384,6 +385,16 @@ class MonitorService : Service() {
                 // from turning one long positive breath into two separate ones.
                 val elapsed = audioStartElapsed + sampleTimeMs
                 progressive.observe(snore, elapsed)
+                if (!sessionTesting && micSilencedSince < 0L) {
+                    var sumSq = 0.0
+                    for (pcm in rolling.samples) { val v = pcm / 32768.0; sumSq += v * v }
+                    pauses.process(elapsed, snore, kotlin.math.sqrt(sumSq / rolling.samples.size),
+                        scores[PauseDetector.BREATHING_INDEX], scores[PauseDetector.GASP_INDEX],
+                        scores[PauseDetector.SNORT_INDEX])?.let { pause ->
+                        val startedAt = System.currentTimeMillis() - (elapsed - pause.startElapsed)
+                        runCatching { store.recordPause(startedAt, pause.durationMs, pause.ending.code) }
+                    }
+                }
                 val beforeEvents = engine.episodes
                 val alert = engine.process(
                     isSnore = snore,

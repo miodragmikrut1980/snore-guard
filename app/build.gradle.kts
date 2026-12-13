@@ -19,19 +19,30 @@ val privateReleaseConfigured = listOf(
     privateReleaseAlias, privateReleaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
+// Optional stable debug key from CI, so each debug APK installs over the previous one.
+val stableDebugStore = System.getenv("SNOREGUARD_DEBUG_STORE_FILE")?.takeIf { it.isNotBlank() && File(it).isFile }
+
 android {
     namespace = "rs.snoreguard.mvp"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "rs.snoreguard.mvp"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 167
-        versionName = "1.0.0-rc.18"
+        targetSdk = 36
+        versionCode = 175
+        versionName = "1.0.0-rc.26"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
+        if (stableDebugStore != null) {
+            getByName("debug") {
+                storeFile = file(stableDebugStore)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (privateReleaseConfigured) {
             create("privateRelease") {
                 storeFile = file(privateReleaseStore!!)

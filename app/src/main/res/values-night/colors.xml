@@ -1,20 +1,22 @@
 <resources>
-    <color name="background">#100D2D</color><color name="card">#191637</color>
-    <color name="card_outline">#302A50</color><color name="primary">#A99AF5</color>
-    <color name="text_primary">#F5F3FF</color><color name="text_secondary">#BDB8D5</color>
-    <color name="warning">#F5C77B</color><color name="button_text">#17112F</color>
-    <color name="danger">#FF9696</color>
-    <color name="hero_start">#27234E</color>
-    <color name="hero_end">#15112F</color>
-    <color name="hero_outline">#39315F</color>
-    <color name="nav_selected">#302751</color>
-    <color name="nav_unselected">#BDB8D5</color>
-    <color name="ripple">#22A99AF5</color>
-    <color name="graph_track">#342E55</color>
-    <color name="chart_band0">#2D2948</color>
-    <color name="chart_band1">#4A3F86</color>
-    <color name="chart_band2">#8571E0</color>
-    <color name="chart_band3">#D4C9FF</color>
+    <!-- Direction C "Lavanda", night variant: deep violet so the screen stays dim in a dark room. -->
+    <color name="background">#120C2B</color><color name="card">#1D1640</color>
+    <color name="card_outline">#2E2558</color><color name="primary">#B9A6FF</color>
+    <color name="text_primary">#F4F0FF</color><color name="text_secondary">#BEB4E0</color>
+    <color name="warning">#F5C77B</color><color name="button_text">#1A1038</color>
+    <color name="danger">#FF9A9A</color>
+    <color name="hero_start">#2A2060</color>
+    <color name="hero_end">#1D1640</color>
+    <color name="hero_outline">#3A2F70</color>
+    <color name="nav_selected">#2E2560</color>
+    <color name="nav_unselected">#BEB4E0</color>
+    <color name="ripple">#22B9A6FF</color>
+    <color name="card_shadow">#33000000</color>
+    <color name="graph_track">#2E2558</color>
+    <color name="chart_band0">#2A2350</color>
+    <color name="chart_band1">#4B3C95</color>
+    <color name="chart_band2">#8E74E6</color>
+    <color name="chart_band3">#D9CCFF</color>
     <color name="chart_ok">#5FD09A</color>
     <color name="chart_warn">#F2AE57</color>
 </resources>

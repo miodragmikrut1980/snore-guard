@@ -49,24 +49,24 @@ class FactorComparisonView @JvmOverloads constructor(context: Context, attrs: At
         rows.forEach { row ->
             val textY = y + 16 * sp
             paint.style = Paint.Style.FILL
-            paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            paint.typeface = Fonts.bold(context)
             paint.textSize = 14 * sp
             paint.color = primary
             canvas.drawText(row.factor.label, 0f, textY, paint)
             val labelEnd = paint.measureText(row.factor.label)
-            paint.typeface = Typeface.DEFAULT
+            paint.typeface = Fonts.regular(context)
             paint.textSize = 12 * sp
             paint.color = secondary
             canvas.drawText("  · ${row.withNights} / ${row.withoutNights} noći", labelEnd, textY, paint)
             val diff = row.difference
-            paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            paint.typeface = Fonts.bold(context)
             paint.textSize = 14 * sp
             paint.color = if (diff >= 10) context.getColor(R.color.chart_warn)
                 else if (diff <= -10) context.getColor(R.color.chart_ok) else secondary
             paint.textAlign = Paint.Align.RIGHT
             canvas.drawText((if (diff > 0) "+" else "") + diff, width.toFloat(), textY, paint)
             paint.textAlign = Paint.Align.LEFT
-            paint.typeface = Typeface.DEFAULT
+            paint.typeface = Fonts.regular(context)
 
             val lineY = textY + 6 * d + 7 * d
             paint.color = context.getColor(R.color.card_outline)

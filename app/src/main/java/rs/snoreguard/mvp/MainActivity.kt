@@ -314,6 +314,10 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
         findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
         findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
+        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { showSetupGuide() }
+        listOf(R.id.nightClipsButton, R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
+            findViewById<android.view.View>(id).setOnClickListener { selectTab(if (id == R.id.clipsBackButton) 1 else 2) }
+        }
         findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
         findViewById<Button>(R.id.appSettingsButton).setOnClickListener {
             startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -366,6 +370,9 @@ class MainActivity : Activity() {
             selectedNightStart = null; selectedNightEnd = null; refresh()
         }
         findViewById<Button>(R.id.pickNightButton).setOnClickListener { pickNight() }
+        findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        findViewById<android.view.View>(R.id.prevNightButton).setOnClickListener { stepNight(1) }
+        findViewById<android.view.View>(R.id.nextNightButton).setOnClickListener { stepNight(-1) }
         findViewById<Button>(R.id.readSleepButton).setOnClickListener { readSleep() }
         findViewById<Button>(R.id.manageSleepButton).setOnClickListener {
             if (Build.VERSION.SDK_INT < 34) toast("Integracija zahteva Android 14 ili noviji.")
@@ -455,6 +462,29 @@ class MainActivity : Activity() {
         }
     }
 
+    // Below Android 13 the back key still arrives here.
+    @Deprecated("Activity back handling; clips return to Reports first")
+    override fun onBackPressed() {
+        if (currentTab == 2) selectTab(1) else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    // Android 13+ (and always on 16 with targetSdk 36): claim back only while recordings are open,
+    // so the system back gesture still leaves the app from the main tabs.
+    private var clipsBackCallback: android.window.OnBackInvokedCallback? = null
+
+    private fun updateClipsBackCallback() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val dispatcher = onBackInvokedDispatcher
+        if (currentTab == 2 && clipsBackCallback == null) {
+            clipsBackCallback = android.window.OnBackInvokedCallback { selectTab(1) }.also {
+                dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
+            }
+        } else if (currentTab != 2) {
+            clipsBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
+            clipsBackCallback = null
+        }
+    }
+
     private fun selectTab(index: Int) {
         val scroll = findViewById<android.widget.ScrollView>(R.id.pageScroll)
         if (navigationReady && index != currentTab) tabScroll[currentTab] = scroll.scrollY
@@ -462,19 +492,22 @@ class MainActivity : Activity() {
         if (index != 1) clearSleep()
         currentTab = index
         navigationReady = true
+        updateClipsBackCallback()
         val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings)
         val tabs = listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings)
         pages.forEachIndexed { i, id -> findViewById<android.view.View>(id).visibility =
             if (i == index) android.view.View.VISIBLE else android.view.View.GONE }
         tabs.forEachIndexed { i, id ->
             findViewById<Button>(id).apply {
-                isSelected = i == index
-                setBackgroundResource(if (i == index) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
-                val tint=getColor(if (i == index) R.color.primary else R.color.nav_unselected)
+                // Clips live under Reports: the Reports tab stays highlighted while they are open.
+                val on = i == index || (index == 2 && i == 1)
+                isSelected = on
+                setBackgroundResource(if (on) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
+                val tint=getColor(if (on) R.color.primary else R.color.nav_unselected)
                 setTextColor(tint)
                 compoundDrawableTintList=android.content.res.ColorStateList.valueOf(tint)
-                setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL))
-                contentDescription = text.toString() + if (i == index) ", izabrano" else ""
+                setTypeface(Fonts.bold(this@MainActivity))
+                contentDescription = text.toString() + if (on) ", izabrano" else ""
             }
         }
         val generation = ++scrollGeneration
@@ -608,8 +641,45 @@ class MainActivity : Activity() {
                 "\n" + alarmPlanLabel(it)
         } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
+        renderNightNav(rows, item)
         renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, R.id.nightFactors, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
+    }
+
+    /** Older = +1, newer = -1; history is sorted newest first. */
+    private fun stepNight(delta: Int) {
+        val rows = records()
+        if (rows.isEmpty()) return
+        val current = rows.indexOfFirst { it.optLong("start") == selectedNightStart && it.optLong("end") == selectedNightEnd }
+            .let { if (it < 0) 0 else it }
+        val target = rows.getOrNull(current + delta) ?: return
+        selectedNightStart = target.optLong("start")
+        selectedNightEnd = target.optLong("end")
+        refresh()
+    }
+
+    private fun renderNightNav(rows: List<JSONObject>, item: JSONObject?) {
+        val title = findViewById<TextView>(R.id.nightTitle)
+        val subtitle = findViewById<TextView>(R.id.nightSubtitle)
+        val index = if (item == null) -1 else rows.indexOf(item)
+        if (item == null) {
+            title.text = "Nema završene noći"
+            subtitle.text = ""
+        } else {
+            val locale = Locale.forLanguageTag("sr-Latn-RS")
+            val zone = java.time.ZoneId.systemDefault()
+            val from = java.time.Instant.ofEpochMilli(item.optLong("start")).atZone(zone)
+            val to = java.time.Instant.ofEpochMilli(item.optLong("end")).atZone(zone)
+            val day = java.time.format.DateTimeFormatter.ofPattern("d. MMM", locale)
+            val time = java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale)
+            title.text = if (from.toLocalDate() == to.toLocalDate()) "Noć " + from.format(day)
+                else "Noć " + from.dayOfMonth + ". na " + to.format(day)
+            subtitle.text = from.format(time) + " – " + to.format(time) + if (index == 0) " · poslednja" else ""
+        }
+        val older = index >= 0 && index < rows.size - 1
+        val newer = index > 0
+        findViewById<android.view.View>(R.id.prevNightButton).apply { isEnabled = older; alpha = if (older) 1f else 0.35f }
+        findViewById<android.view.View>(R.id.nextNightButton).apply { isEnabled = newer; alpha = if (newer) 1f else 0.35f }
     }
 
     private fun nightScore(row: JSONObject): Int? =
@@ -697,6 +767,40 @@ class MainActivity : Activity() {
         findViewById<NightFlowChartView>(flowId).show(
             if (offsets == null) emptyList() else NightCharts.buckets(offsets, end - start),
             NightCharts.markers(response?.series, notifications, start, end), start, end)
+        val episodeItems = if (offsets == null || end <= start) emptyList() else {
+            val span = ((end - start) / 1000.0).coerceAtLeast(1.0)
+            TrendCharts.episodes(offsets).sortedByDescending { it.durationSec }.take(5).sortedBy { it.startSec }.map { e ->
+                val at = java.time.Instant.ofEpochMilli(start + e.startSec * 1000L).atZone(java.time.ZoneId.systemDefault())
+                EpisodesView.Item(String.format(Locale.ROOT, "%02d:%02d", at.hour, at.minute),
+                    (e.startSec / span).toFloat(), (e.durationSec / span).toFloat(),
+                    maxOf(1, kotlin.math.round(e.durationSec / 60.0).toInt()),
+                    TrendCharts.endedByAlarm(e, start, response?.series))
+            }
+        }
+        findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
+        val isLatestCard = cardId == R.id.nightCard
+        val reactionSeries = response?.series.orEmpty()
+        findViewById<ReactionStripView>(if (isLatestCard) R.id.nightReaction else R.id.selectedNightReaction).show(
+            reactionSeries.mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } },
+            reactionSeries.count { it.outcome == AlertResponseTracker.Outcome.CONTINUED })
+        val pauseSummary = findViewById<TextView>(if (isLatestCard) R.id.nightPausesSummary else R.id.selectedNightPausesSummary)
+        val pauseStrip = findViewById<PauseStripView>(if (isLatestCard) R.id.nightPauses else R.id.selectedNightPauses)
+        if (!item.has(SessionStore.PAUSE_COUNT)) {
+            pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
+            pauseStrip.show(emptyList(), start, end)
+        } else {
+            val list = item.optJSONArray(SessionStore.PAUSES)
+            val marks = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONArray(it) }.map {
+                PauseStripView.Mark(((it.optLong(0) * 1000.0) / (end - start).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f), it.optInt(1))
+            }
+            val count = item.optInt(SessionStore.PAUSE_COUNT)
+            val hours = metrics?.analysedHours ?: ((end - start) / 3_600_000.0)
+            pauseSummary.text = if (count == 0) "Nije bilo tihih pauza od 10 s i duže posle hrkanja." else
+                "$count pauza" +
+                (if (hours > 0.5) " · " + NightReport.decimal(count / hours) + " na sat" else "") +
+                (marks.maxOfOrNull { it.seconds }?.let { " · najduža $it s" } ?: "")
+            pauseStrip.show(marks, start, end)
+        }
         if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
     }
 
@@ -806,7 +910,8 @@ class MainActivity : Activity() {
             findViewById<android.view.View>(R.id.testsPanel).visibility = android.view.View.VISIBLE
             findViewById<Button>(R.id.testsToggle).text = "Testovi alarma i mikrofona  −"
         }
-        startStop.text = if (running) "Zaustavi praćenje" else "Pokreni praćenje"
+        startStop.text = if (running) "Zaustavi praćenje" else "Počni spavanje"
+        renderHomeHeader()
         startStop.isEnabled = !fullBackupBusy
         findViewById<Button>(R.id.fullExportButton).isEnabled =
             !fullBackupBusy && !running
@@ -817,8 +922,12 @@ class MainActivity : Activity() {
             running -> "● Praćenje je aktivno"
             else -> "Spremno za praćenje"
         }
-        findViewById<TextView>(R.id.monitorSchedule).text =
-            (if (testing) "TEST MIKROFONA · nezavisno od rasporeda" else "NOĆNI RASPORED  ·  " + Settings.timeLabel(settings.windowStartMinutes) + " – " + Settings.timeLabel(settings.windowEndMinutes))
+        findViewById<TextView>(R.id.monitorSchedule).text = when {
+            testing -> "Test mikrofona · nezavisno od rasporeda"
+            running -> "Sat vibrira kad čuje hrkanje · praćenje staje u " + Settings.timeLabel(settings.windowEndMinutes)
+            else -> "Praćenje od " + Settings.timeLabel(settings.windowStartMinutes) + " do " +
+                Settings.timeLabel(settings.windowEndMinutes) + " · sat vibrira kad čuje hrkanje"
+        }
         status.setTextColor(getColor(if(running) R.color.primary else R.color.text_primary))
         if (!running) testStopRequested = false
         snoreTestButton.isEnabled = (!running || (testing && !testStopRequested)) &&
@@ -857,9 +966,9 @@ class MainActivity : Activity() {
             } else if (active.optBoolean("modelActive")) {
                 "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
-            confidence.setTypeface(android.graphics.Typeface.DEFAULT, if (age > 30_000L) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            confidence.typeface = if (age > 30_000L) Fonts.bold(this@MainActivity) else Fonts.regular(this@MainActivity)
         } else {
-            confidence.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+            confidence.typeface = Fonts.regular(this@MainActivity)
             confidence.text = "YAMNet • lokalna obrada; WAV snimci samo ako je opcija uključena"
         }
         showStats(latest, active != null)
@@ -887,12 +996,45 @@ class MainActivity : Activity() {
         applyViewMode()
     }
 
+    private fun renderHomeHeader() {
+        val now = java.time.LocalDateTime.now()
+        val locale = Locale.forLanguageTag("sr-Latn-RS")
+        val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", locale))
+        findViewById<TextView>(R.id.homeDate).text = date.replaceFirstChar { it.titlecase(locale) }
+        findViewById<TextView>(R.id.homeGreeting).text = when (now.hour) {
+            in 5..10 -> "Dobro jutro"
+            in 11..17 -> "Dobar dan"
+            in 18..20 -> "Dobro veče"
+            else -> "Laku noć"
+        }
+    }
+
     /** Simple mode hides developer-level diagnostics and detailed analytics; nothing is deleted. */
     private fun applyViewMode() {
         val advanced = settings.advancedMode
+        val running = MonitorService.isActive
+        fun show(visible: Boolean) = if (visible) android.view.View.VISIBLE else android.view.View.GONE
+        listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
+            findViewById<android.view.View>(it).visibility = show(running || advanced)
+        }
+        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
+            R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
+            R.id.trendsToggle, R.id.comparisonDetails,
+            R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
+            R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
+            R.id.alarmWindowNote, R.id.smartFollowupsSwitch, R.id.smartFollowupsNote,
+            R.id.statsOnlyTitle, R.id.backupButton, R.id.restoreButton, R.id.exportCsvButton, R.id.exportStatus).forEach {
+            findViewById<android.view.View>(it).visibility = show(advanced)
+        }
+        if (!advanced && sectionStates[R.id.trendsPanel] != true) {
+            // Simple mode shows trends and factors directly instead of behind a toggle.
+            sectionStates[R.id.trendsPanel] = true
+            findViewById<android.view.View>(R.id.trendsPanel).visibility = android.view.View.VISIBLE
+            findViewById<Button>(R.id.trendsToggle).text = "Trendovi 7 / 30 dana   −"
+        }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
         listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
-            R.id.advancedTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
+            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
         if (advanced) return
         listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
             R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->
@@ -1053,6 +1195,32 @@ class MainActivity : Activity() {
         val factorNights = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
             .mapNotNull { row -> nightScore(row)?.let { NightFactors.Night(factorsOf(row), it) } }
         findViewById<FactorComparisonView>(R.id.factorComparison).show(NightFactors.compare(factorNights))
+        val nightDay = { row: JSONObject ->
+            java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).minusHours(12).toLocalDate() }
+        val dayScores = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .mapNotNull { row -> nightScore(row)?.let { TrendCharts.DayScore(nightDay(row), it) } }
+        findViewById<CalendarHeatView>(R.id.calendarHeat).show(TrendCharts.calendar(dayScores, today), today)
+        findViewById<WeekdayBarsView>(R.id.weekdayBars).show(TrendCharts.weekdayAverages(dayScores))
+        val periodRows = history.filter { row ->
+            val day = nightDay(row)
+            !row.optBoolean("isTest") && !day.isBefore(today.minusDays(trendDays.toLong())) && !day.isAfter(today)
+        }
+        findViewById<WatchEffectView>(R.id.watchEffect).show(
+            TrendCharts.watchSummary(periodRows.map { it.optInt("episodes") }, periodRows.mapNotNull { AlertResponseRecord.read(it) }),
+            periodRows.size)
+        val periodMedian = TrendCharts.median(periodRows.flatMap { row ->
+            AlertResponseRecord.read(row)?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } } })
+        findViewById<TextView>(R.id.watchEffectPeriod).text =
+            "Poslednjih $trendDays dana · ${periodRows.size} noći" +
+            (periodMedian?.let { " · medijana do tišine $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
+        val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
+        val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
+            val hourly = row.optJSONObject("hourly")
+            val counts = (0..23).associateWith { h -> hourly?.optInt(String.format(Locale.ROOT, "%02d", h), 0) ?: 0 }
+            NightHourHeatmapView.Row(nightDay(row).format(shortDay), TrendCharts.hourLevels(counts),
+                AlertResponseRecord.read(row)?.started ?: 0)
+        }
+        findViewById<NightHourHeatmapView>(R.id.nightHourHeatmap).show(heatRows)
         val acousticTrendTag = "acoustic_interval_trend_v1"
         val trendAnchor = findViewById<TextView>(R.id.alarmInsightsSummary)
         val acousticParent = trendAnchor.parent as LinearLayout
@@ -2214,6 +2382,7 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?,
                                         position: Int, id: Long) {
                 settings.sensitivity = sensitivities[position]
+                renderSegments()
             }
         }
         val modes = AlertMode.values()
@@ -2232,8 +2401,65 @@ class MainActivity : Activity() {
                     settings.alertMode = modes[position]
                     configureTestBurst()
                 }
+                renderSegments()
             }
         }
+        setupSegments()
+    }
+
+    /** Simple-mode choices that drive the same settings as the Advanced-mode spinners. */
+    private fun setupSegments() {
+        listOf(R.id.sensLow to Sensitivity.LOW, R.id.sensNormal to Sensitivity.NORMAL, R.id.sensHigh to Sensitivity.HIGH)
+            .forEach { (id, value) ->
+                findViewById<Button>(id).setOnClickListener {
+                    settings.sensitivity = value
+                    sensitivitySpinner.setSelection(value.ordinal)
+                    renderSegments()
+                }
+            }
+        listOf(R.id.alarmGentle to AlertMode.GENTLE, R.id.alarmNormal to AlertMode.NORMAL, R.id.alarmStrong to AlertMode.STRONG)
+            .forEach { (id, mode) ->
+                findViewById<Button>(id).setOnClickListener {
+                    if (::manualBurst.isInitialized && manualBurst.isRunning) return@setOnClickListener
+                    settings.alertMode = mode
+                    alertModeSpinner.setSelection(mode.ordinal)
+                    configureTestBurst()
+                    renderSegments()
+                }
+            }
+        findViewById<Button>(R.id.tryOnWatchButton).setOnClickListener {
+            findViewById<Button>(R.id.testBurstButton).performClick()
+            Toast.makeText(this, "Šaljem probnu vibraciju na sat. Ostavi aplikaciju otvorenu.", Toast.LENGTH_LONG).show()
+        }
+        renderSegments()
+    }
+
+    private fun renderSegments() {
+        fun paint(id: Int, on: Boolean) = findViewById<Button>(id).apply {
+            setBackgroundResource(if (on) R.drawable.bg_primary else R.drawable.bg_secondary)
+            setTextColor(getColor(if (on) R.color.button_text else R.color.text_primary))
+            isSelected = on
+            contentDescription = text.toString() + if (on) ", izabrano" else ""
+        }
+        val sensitivity = settings.sensitivity
+        paint(R.id.sensLow, sensitivity == Sensitivity.LOW)
+        paint(R.id.sensNormal, sensitivity == Sensitivity.NORMAL)
+        paint(R.id.sensHigh, sensitivity == Sensitivity.HIGH)
+        findViewById<TextView>(R.id.sensitivityHint).text = when (sensitivity) {
+            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih buđenja, ali može da propusti tiše hrkanje."
+            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih buđenja."
+            Sensitivity.HIGH -> "Hvata i tiše hrkanje. Najmanje propušta, ali češće reaguje na ventilator, TV ili govor."
+        }
+        val mode = settings.alertMode
+        val plan = settings.alarmPlan
+        paint(R.id.alarmGentle, mode == AlertMode.GENTLE)
+        paint(R.id.alarmNormal, mode == AlertMode.NORMAL)
+        paint(R.id.alarmStrong, mode == AlertMode.STRONG)
+        findViewById<TextView>(R.id.alarmHint).text = when (mode) {
+            AlertMode.GENTLE -> "Jedno obaveštenje na satu."
+            AlertMode.NORMAL -> "Dva obaveštenja u razmaku od ${plan.intervalSeconds} s."
+            AlertMode.STRONG -> "Tri obaveštenja u razmaku od ${plan.intervalSeconds} s."
+        } + " Sledeće buđenje najranije posle ${plan.cooldownSeconds} s."
     }
 
     private fun refreshReadiness() {
@@ -2250,6 +2476,17 @@ class MainActivity : Activity() {
             selected!=null && selected.importance!=NotificationManager.IMPORTANCE_NONE && !groupBlocked,
             pm.isIgnoringBatteryOptimizations(packageName),pm.isPowerSaveMode,
             nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,settings.watchConfirmed(now))
+        val (icon, title, subtitle) = when {
+            check.blocked -> Triple(R.drawable.ic_ready_block, "Potrebno podešavanje",
+                "Mikrofon ili obaveštenja nisu dozvoljeni · dodirni za pomoć")
+            check.caution -> Triple(R.drawable.ic_ready_warn, "Skoro spremno",
+                "Proveri bateriju, režim Ne uznemiravaj i sat · dodirni za pomoć")
+            else -> Triple(R.drawable.ic_ready_ok, "Sve je spremno", "Mikrofon, obaveštenja i sat provereni")
+        }
+        findViewById<android.widget.ImageView>(R.id.readyIcon).setImageResource(icon)
+        findViewById<TextView>(R.id.readyTitle).text = title
+        findViewById<TextView>(R.id.readySubtitle).text = subtitle
+        findViewById<android.view.View>(R.id.readyRow).contentDescription = "$title. $subtitle"
         val summary=findViewById<TextView>(R.id.setupStatus)
         summary.text=when {
             check.blocked -> "Potrebno podešavanje · mikrofon ili Android alarm nije spreman"

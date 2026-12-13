@@ -49,5 +49,6 @@ class SleepInsightsTest {
         val series=tracker.snapshot().series!!.single()
         assertEquals(100000L,series.postedAt)
         assertEquals(AlertResponseTracker.Outcome.QUIET,series.outcome)
+        assertEquals(250L,series.quietAfterMs)
     }
 }

@@ -17,7 +17,8 @@ class AlertResponseTracker(private val clock: () -> Long) {
         val assessed: Int get() = quiet + returned + continued
     }
     enum class Outcome { QUIET, RETURNED, CONTINUED, INCONCLUSIVE }
-    data class Series(val postedAt: Long, val outcome: Outcome)
+    /** [quietAfterMs]: from the first alarm to the start of the quiet that settled it; null when not settled. */
+    data class Series(val postedAt: Long, val outcome: Outcome, val quietAfterMs: Long? = null)
     data class Timing(val returns: Int = 0, val sumQuietMs: Long = 0,
         val sumAfterAlarmMs: Long = 0, val minQuietMs: Long = 0, val maxQuietMs: Long = 0,
         val noReturn10m: Int = 0, val interrupted: Int = 0, val pending: Int = 0) {
@@ -102,7 +103,9 @@ class AlertResponseTracker(private val clock: () -> Long) {
         val at = w.postedAt ?: return
         val prior = counts.series.orEmpty()
         if (at <= 0 || prior.size >= SERIES_LIMIT || (prior.lastOrNull()?.postedAt ?: 0L) > at) return
-        counts = counts.copy(series = prior + Series(at,outcome))
+        val quietAfter = if (outcome == Outcome.QUIET || outcome == Outcome.RETURNED)
+            w.firstQuiet?.let { (it - w.start).coerceAtLeast(0L) } else null
+        counts = counts.copy(series = prior + Series(at, outcome, quietAfter))
     }
     private fun discard() {
         window?.let { remember(it,Outcome.INCONCLUSIVE) }

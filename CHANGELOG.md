@@ -1,3 +1,49 @@
+## v1.0.0-rc.26 — Design C "Lavanda"
+
+- New look from proposal C: lavender background, violet accent, white cards with 26 dp corners and a soft shadow, pill-shaped navigation highlight. Night mode uses a deep violet variant of the same palette.
+- Nunito font across the app (SIL Open Font License, bundled; license in assets/licenses).
+- The night score is a half-ring gauge with the Malo/Umereno/Mnogo bands, the number in the middle and the band label below.
+
+## v1.0.0-rc.25 — Android 16 target and calmer Trends
+
+- Targets and compiles against Android 16 (API 36), which Google Play now requires. Back from Recordings uses the Android 13+ back callback, so it keeps working with predictive back.
+- Trends no longer draws cards inside a card: the period switch, each chart and the adaptive AI block are separate cards. The adaptive AI card shows only in the advanced view.
+- CI can sign debug builds with one stable key (secret `SNOREGUARD_DEBUG_KEYSTORE_B64`), so a new APK installs over the old one without losing data.
+
+## v1.0.0-rc.24 — Time to quiet and three-tab navigation
+
+- Each alarm series now stores how long it took until snoring went quiet (`seriesV1[].quietMs`, optional, ignored if implausible). The night report shows a dot per alarm on 0–60 s with the median; Trends shows the period median.
+- Navigation: Noć · Izveštaji · Podešavanja. Recordings open from the night report ("Preslušaj snimke") and return to Reports with the back button or "‹ Izveštaji".
+
+## v1.0.0-rc.23 — Pauses after snoring (wellness)
+
+- New acoustic heuristic: quiet stretches of 10–120 s that start within 3 s after detected snoring and end with snoring, a gasp/snort (YAMNet 39/41) or a loud sound. "Quiet" = no snoring, low YAMNet breathing/gasp/snort scores and a level near an adaptive room noise floor. Digital silence (microphone taken by a call) never counts.
+- Night report shows count, per analysed hour, longest pause and a time strip; the doctor PDF lists them. Stored as `pausesV1` (up to 300) and `pauseCountV1`; validated on import.
+- Wellness wording only: not a diagnosis and not a measure of breathing. Not clinically validated.
+
+## v1.0.0-rc.22 — More charts
+
+- Night report: longest snoring episodes on the night's time axis, with whether an alarm settled them.
+- Trends: 7-night rolling average on the score chart, a 5-week calendar of night scores, average score per weekday, a watch-effect summary (alarm success, no return within 10 min, series) with the path from snoring to quiet, and a nights × hours heatmap of the last 14 nights.
+- All built from data already stored per night; unit tests for the new aggregations.
+
+## v1.0.0-rc.21 — Settings
+
+- Sensitivity as three plain choices (Retko / Srednje / Uvek) with what each trades off; watch vibration strength as Blago / Normalno / Jako with "Isprobaj na satu" next to it. Both drive the same stored settings as the Advanced-mode lists.
+- Thresholds, analysis rate, custom alarm, experimental follow-ups and JSON/CSV export move to Advanced mode; the full ZIP backup stays in simple mode.
+- Clip recording text no longer claims 10 clips per session (the limit is 40 stored clips).
+
+## v1.0.0-rc.20 — Reports screen and storage
+
+- Statistika: night navigator (previous / next, tap the date for the calendar) above the night report; trends and factor comparison shown directly in simple mode. Night summary text, dashboard tiles and calendar buttons move to Advanced mode.
+- Storage: the live session and last error moved to their own small preferences file, so the periodic progress save no longer rewrites the whole history (up to 365 nights) every few seconds. Existing data migrates on first start; finishing a night after an interrupted save replaces rather than duplicates it.
+
+## v1.0.0-rc.19 — Home screen redesign
+
+- New home screen: date and greeting, one readiness line (ready / almost / setup needed) that opens the setup guide, large "Počni spavanje" button with the schedule underneath.
+- Live session card only while monitoring; technical status lines, version and setup summary move to Advanced mode.
+- Calmer visual system: 16 dp card radius, flat hero card, sentence-case section headings instead of uppercase labels.
+
 ## v1.0.0-rc.18 — Morning report redesign
 
 - Night score 0–100 on a banded scale (Malo / Umereno / Mnogo): share of the analysed night with detected snoring, a quarter of the night = 100. Same 30 min / 80% coverage gate as the existing index.
