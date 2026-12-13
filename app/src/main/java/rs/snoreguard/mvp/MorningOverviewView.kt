@@ -47,7 +47,7 @@ class MorningOverviewView @JvmOverloads constructor(context: Context, attrs: Att
                 }, LayoutParams(dp(38), dp(38)))
                 tile.addView(TextView(context).apply {
                     setPadding(0,dp(10),0,0)
-                    text = entry.first; textSize=30f; typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+                    text = entry.first; textSize=30f; typeface=Fonts.bold(context)
                     setTextColor(context.getColor(if(entry.first=="—") R.color.text_secondary else R.color.text_primary))
                 })
                 tile.addView(TextView(context).apply {

@@ -506,7 +506,7 @@ class MainActivity : Activity() {
                 val tint=getColor(if (on) R.color.primary else R.color.nav_unselected)
                 setTextColor(tint)
                 compoundDrawableTintList=android.content.res.ColorStateList.valueOf(tint)
-                setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL))
+                setTypeface(Fonts.bold(this@MainActivity))
                 contentDescription = text.toString() + if (on) ", izabrano" else ""
             }
         }
@@ -966,9 +966,9 @@ class MainActivity : Activity() {
             } else if (active.optBoolean("modelActive")) {
                 "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
-            confidence.setTypeface(android.graphics.Typeface.DEFAULT, if (age > 30_000L) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            confidence.typeface = if (age > 30_000L) Fonts.bold(this@MainActivity) else Fonts.regular(this@MainActivity)
         } else {
-            confidence.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+            confidence.typeface = Fonts.regular(this@MainActivity)
             confidence.text = "YAMNet • lokalna obrada; WAV snimci samo ako je opcija uključena"
         }
         showStats(latest, active != null)

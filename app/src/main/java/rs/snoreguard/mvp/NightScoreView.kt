@@ -4,12 +4,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 
 /**
- * Night score on a banded 0–100 scale with three supporting numbers.
+ * Night score as a half-ring gauge on the banded 0–100 scale, with three supporting numbers.
  * Drawn on a canvas so it stays one accessible element with a spoken summary.
  */
 class NightScoreView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
@@ -34,76 +33,90 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = (116 * d + 64 * sp + if (stats.isEmpty()) 0f else 18 * d + 40 * sp).toInt()
+        val gauge = 124 * d
+        val h = (gauge + 12 * d + 22 * sp + 8 * d + 16 * sp + if (stats.isEmpty()) 0f else 22 * d + 40 * sp).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(h, heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val left = 0f
-        val right = width.toFloat()
+        val w = width.toFloat()
+        val cx = w / 2f
         val primary = context.getColor(R.color.text_primary)
         val secondary = context.getColor(R.color.text_secondary)
 
-        text.color = primary
-        text.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        text.textSize = 56 * sp
-        val big = score?.toString() ?: "—"
-        val baseline = 56 * sp
-        canvas.drawText(big, left, baseline, text)
-        val textLeft = left + text.measureText(big) + 14 * d
-        text.textSize = 18 * sp
-        canvas.drawText(score?.let { NightCharts.band(it).label + " hrkanje" } ?: "Nema skora", textLeft, baseline - 24 * sp, text)
-        text.typeface = Typeface.DEFAULT
-        text.textSize = 13 * sp
-        text.color = secondary
-        canvas.drawText(ellipsize(subtitle, right - textLeft), textLeft, baseline - 4 * sp, text)
-
-        // Banded scale with a marker at the score.
-        val barTop = baseline + 22 * d
-        val barH = 10 * d
-        val gap = 3 * d
-        val w = right - left
-        val cuts = floatArrayOf(0f, 0.25f, 0.60f, 1f)
-        val colors = intArrayOf(R.color.chart_band1, R.color.chart_band2, R.color.chart_band3)
-        for (i in 0..2) {
-            fill.color = context.getColor(colors[i])
-            val a = left + w * cuts[i] + if (i > 0) gap / 2 else 0f
-            val b = left + w * cuts[i + 1] - if (i < 2) gap / 2 else 0f
-            canvas.drawRoundRect(RectF(a, barTop, b, barTop + barH), barH / 2, barH / 2, fill)
-        }
-        score?.let {
-            val x = left + w * it / 100f
+        // Half-ring gauge (direction C): banded track, progress up to the score, number in the middle.
+        val stroke = 20 * d
+        val radius = 110 * d - stroke / 2
+        val top = 4 * d + stroke / 2
+        val oval = RectF(cx - radius, top, cx + radius, top + radius * 2)
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = stroke
+        fill.strokeCap = Paint.Cap.BUTT
+        fill.color = context.getColor(R.color.chart_band0)
+        canvas.drawArc(oval, 180f, 180f, false, fill)
+        score?.let { value ->
+            val cuts = floatArrayOf(0f, 25f, 60f, 100f)
+            val colors = intArrayOf(R.color.chart_band1, R.color.chart_band2, R.color.chart_band3)
+            for (i in 0..2) {
+                val from = cuts[i]
+                val to = minOf(cuts[i + 1], value.toFloat())
+                if (to <= from) break
+                fill.color = context.getColor(colors[i])
+                canvas.drawArc(oval, 180f + from * 1.8f, (to - from) * 1.8f, false, fill)
+            }
+            fill.strokeCap = Paint.Cap.ROUND
+            fill.color = context.getColor(R.color.primary)
+            val angle = Math.toRadians((180.0 + value * 1.8))
+            val px = cx + radius * Math.cos(angle).toFloat()
+            val py = top + radius + radius * Math.sin(angle).toFloat()
+            fill.style = Paint.Style.FILL
             fill.color = context.getColor(R.color.card)
-            canvas.drawRoundRect(RectF(x - 4 * d, barTop - 7 * d, x + 4 * d, barTop + barH + 7 * d), 4 * d, 4 * d, fill)
-            fill.color = primary
-            canvas.drawRoundRect(RectF(x - 2 * d, barTop - 5 * d, x + 2 * d, barTop + barH + 5 * d), 2 * d, 2 * d, fill)
+            canvas.drawCircle(px, py, stroke / 2 + 2 * d, fill)
+            fill.color = context.getColor(R.color.primary)
+            canvas.drawCircle(px, py, stroke / 2 - 3 * d, fill)
         }
+        fill.style = Paint.Style.FILL
+
+        val gaugeBottom = top + radius
+        text.textAlign = Paint.Align.CENTER
+        text.color = primary
+        text.typeface = Fonts.extraBold(context)
+        text.textSize = 52 * sp
+        canvas.drawText(score?.toString() ?: "—", cx, gaugeBottom + 4 * d, text)
         text.textSize = 11 * sp
+        text.typeface = Fonts.semibold(context)
         text.color = secondary
-        val labelY = barTop + barH + 8 * d + 11 * sp
-        canvas.drawText(NightCharts.Band.LOW.label, left, labelY, text)
-        canvas.drawText(NightCharts.Band.MEDIUM.label, left + w * 0.25f + 2 * d, labelY, text)
-        canvas.drawText(NightCharts.Band.HIGH.label, left + w * 0.60f + 2 * d, labelY, text)
-        text.textAlign = Paint.Align.RIGHT
-        canvas.drawText("100", right, labelY, text)
+        canvas.drawText("0", cx - radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+        canvas.drawText("100", cx + radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+
+        val labelY = gaugeBottom + stroke / 2 + 12 * d + 20 * sp
+        text.color = primary
+        text.typeface = Fonts.extraBold(context)
+        text.textSize = 20 * sp
+        canvas.drawText(score?.let { NightCharts.band(it).label + " hrkanje" } ?: "Nema skora", cx, labelY, text)
+        text.typeface = Fonts.regular(context)
+        text.textSize = 14 * sp
+        text.color = secondary
+        val subY = labelY + 8 * d + 14 * sp
+        canvas.drawText(ellipsize(subtitle, w - 16 * d), cx, subY, text)
         text.textAlign = Paint.Align.LEFT
 
         if (stats.isEmpty()) return
-        val lineY = labelY + 14 * d
+        val lineY = subY + 14 * d
         fill.color = context.getColor(R.color.card_outline)
-        canvas.drawRect(left, lineY, right, lineY + 1 * d, fill)
+        canvas.drawRect(0f, lineY, w, lineY + 1 * d, fill)
         val col = w / stats.size
         stats.forEachIndexed { i, (value, label) ->
-            val x = left + col * i
+            val x = col * i
             text.color = primary
-            text.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            text.textSize = 19 * sp
-            canvas.drawText(ellipsize(value, col - 8 * d), x, lineY + 12 * d + 19 * sp, text)
-            text.typeface = Typeface.DEFAULT
+            text.typeface = Fonts.bold(context)
+            text.textSize = 20 * sp
+            canvas.drawText(ellipsize(value, col - 8 * d), x, lineY + 12 * d + 20 * sp, text)
+            text.typeface = Fonts.regular(context)
             text.textSize = 12 * sp
             text.color = secondary
-            canvas.drawText(ellipsize(label, col - 8 * d), x, lineY + 16 * d + 33 * sp, text)
+            canvas.drawText(ellipsize(label, col - 8 * d), x, lineY + 16 * d + 34 * sp, text)
         }
     }
 

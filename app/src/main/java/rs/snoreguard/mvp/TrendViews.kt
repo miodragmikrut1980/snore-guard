@@ -28,7 +28,7 @@ abstract class ChartView(context: Context, attrs: AttributeSet?) : View(context,
         paint.style = Paint.Style.FILL
         paint.textSize = size * sp
         paint.color = color
-        paint.typeface = if (bold) Typeface.create("sans-serif", Typeface.BOLD) else Typeface.DEFAULT
+        paint.typeface = if (bold) Fonts.bold(context) else Fonts.regular(context)
         paint.textAlign = align
     }
     protected fun empty(canvas: Canvas, message: String) {

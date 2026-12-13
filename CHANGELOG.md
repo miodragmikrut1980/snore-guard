@@ -1,3 +1,9 @@
+## v1.0.0-rc.26 — Design C "Lavanda"
+
+- New look from proposal C: lavender background, violet accent, white cards with 26 dp corners and a soft shadow, pill-shaped navigation highlight. Night mode uses a deep violet variant of the same palette.
+- Nunito font across the app (SIL Open Font License, bundled; license in assets/licenses).
+- The night score is a half-ring gauge with the Malo/Umereno/Mnogo bands, the number in the middle and the band label below.
+
 ## v1.0.0-rc.25 — Android 16 target and calmer Trends
 
 - Targets and compiles against Android 16 (API 36), which Google Play now requires. Back from Recordings uses the Android 13+ back callback, so it keeps working with predictive back.

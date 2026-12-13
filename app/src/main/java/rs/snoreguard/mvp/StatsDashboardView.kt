@@ -191,7 +191,7 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             paint.color=track; canvas.drawOval(r,paint)
             if(value>0) { paint.color=accent; canvas.drawArc(r,-90f,(value.coerceIn(0.0,100.0)*3.6).toFloat(),false,paint) }
             paint.style=Paint.Style.FILL; paint.color=textColor; paint.textAlign=Paint.Align.CENTER
-            paint.typeface=Typeface.DEFAULT_BOLD; paint.textSize=23*d
+            paint.typeface=Fonts.bold(context); paint.textSize=23*d
             while(paint.measureText(display)>width-24*d && paint.textSize>12*d) paint.textSize-=d
             canvas.drawText(display,width/2f,height/2f-(paint.ascent()+paint.descent())/2,paint)
         }
