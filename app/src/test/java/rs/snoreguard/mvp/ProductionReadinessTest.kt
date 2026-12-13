@@ -29,4 +29,11 @@ class ProductionReadinessTest {
         w.progress(NightWatchdog.Phase.AI)
         assertNull(w.currentStall())
     }
+
+    @Test fun cautionReasonsNameEachProblem() {
+        val all = ProductionReadiness.Check(true,true,true,false,true,true,false)
+        org.junit.Assert.assertEquals(listOf("Ne uznemiravaj je uključen","štednja baterije je uključena",
+            "baterija ograničava SnoreGuard","test vibracije sata nije potvrđen"), ProductionReadiness.cautionReasons(all))
+        org.junit.Assert.assertEquals(emptyList<String>(), ProductionReadiness.cautionReasons(ProductionReadiness.Check(true,true,true,true,false,false,true)))
+    }
 }

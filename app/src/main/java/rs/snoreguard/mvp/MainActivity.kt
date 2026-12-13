@@ -2507,12 +2507,14 @@ class MainActivity : Activity() {
         val check=ProductionReadiness.Check(mic,notificationPermission,
             selected!=null && selected.importance!=NotificationManager.IMPORTANCE_NONE && !groupBlocked,
             pm.isIgnoringBatteryOptimizations(packageName),pm.isPowerSaveMode,
-            nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,settings.watchConfirmed(now))
+            // DND only matters if the alarm channel is not allowed through it.
+            nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL && selected?.canBypassDnd()!=true,
+            settings.watchConfirmed(now))
         val (icon, title, subtitle) = when {
             check.blocked -> Triple(R.drawable.ic_ready_block, "Potrebno podešavanje",
                 "Mikrofon ili obaveštenja nisu dozvoljeni · dodirni za pomoć")
             check.caution -> Triple(R.drawable.ic_ready_warn, "Skoro spremno",
-                "Proveri bateriju, režim Ne uznemiravaj i sat · dodirni za pomoć")
+                ProductionReadiness.cautionReasons(check).joinToString(" · ") + " · dodirni za pomoć")
             else -> Triple(R.drawable.ic_ready_ok, "Sve je spremno", "Mikrofon, obaveštenja i sat provereni")
         }
         findViewById<android.widget.ImageView>(R.id.readyIcon).setImageResource(icon)
@@ -2726,7 +2728,8 @@ class MainActivity : Activity() {
         lines += when (nm.currentInterruptionFilter) {
             NotificationManager.INTERRUPTION_FILTER_ALL -> "✓ Android režim Ne uznemiravaj nije aktivan."
             NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> "ℹ Android režim Ne uznemiravaj nije poznat."
-            else -> "⚠ Android režim Ne uznemiravaj može ograničiti upozorenja."
+            else -> if (channel?.canBypassDnd() == true) "✓ Ne uznemiravaj je uključen, ali SnoreGuard alarm sme da prođe."
+                else "⚠ Ne uznemiravaj je uključen i može da utiša alarm. Dozvoli SnoreGuard kao izuzetak u podešavanjima Ne uznemiravaj."
         }
         if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
             lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i ${settings.watch.companionApp}. Proveri i automatsko pokretanje; nazivi zavise od verzije sistema."

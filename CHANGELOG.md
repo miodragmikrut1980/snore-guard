@@ -2,6 +2,7 @@
 
 - New "Sat" choice in Settings and in the setup guide: Huawei/Honor, Samsung Galaxy Watch, Wear OS, Amazfit, Xiaomi/Redmi, Garmin, or another watch. Guidance, the companion-app shortcut and readiness checks follow the chosen watch.
 - Only Huawei is marked as tested on real nights; every other watch says "treba proveriti" until someone confirms it. Changing the watch clears the old vibration confirmation.
+- "Skoro spremno" now names exactly what is missing (DND, battery saver, battery restriction, unconfirmed watch test). DND no longer warns when the SnoreGuard alarm channel may bypass it.
 - Installs that already have nights keep Huawei automatically. Texts no longer say "GT 2" where any watch applies.
 
 ## v1.0.0-rc.26 — Design C "Lavanda"
