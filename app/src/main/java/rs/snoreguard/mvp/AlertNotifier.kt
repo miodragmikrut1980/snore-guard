@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
-/** Alerts are ordinary Android notifications; Huawei Health decides if GT 2 vibrates. */
+/** Alerts are ordinary Android notifications; the watch companion app decides if the watch vibrates. */
 object AlertNotifier {
     const val MONITOR_CHANNEL = "monitor_status_v1"
     const val SILENT_CHANNEL = "watch_alert_silent_v1"
@@ -26,7 +26,7 @@ object AlertNotifier {
         val silent = NotificationChannel(SILENT_CHANNEL, "Upozorenja za sat (bez vibracije telefona)", NotificationManager.IMPORTANCE_HIGH)
         silent.setSound(null, null)
         silent.enableVibration(false)
-        silent.description = "Tihi alarm za GT 2; vibracija sata zavisi od Huawei Health"
+        silent.description = "Tihi alarm za sat; vibracija zavisi od aplikacije sata"
         nm.createNotificationChannel(silent)
 
         val vibrate = NotificationChannel(VIBRATE_CHANNEL, "Upozorenja (sa vibracijom telefona)", NotificationManager.IMPORTANCE_HIGH)
@@ -83,7 +83,7 @@ object AlertNotifier {
         val prefs = context.getSharedPreferences("snoreguard_alert_ids", Context.MODE_PRIVATE)
         val previous = prefs.getInt("last", 99)
         val next = if (previous >= 999_999) 100 else maxOf(100, previous + 1)
-        // Retain a small notification history for the Huawei bridge, not an unlimited flood.
+        // Retain a small notification history for the watch bridge, not an unlimited flood.
         if (next > 129) nm.cancel(next - 30)
         prefs.edit().putInt("last", next).apply()
         val open = PendingIntent.getActivity(context, 0,
@@ -92,7 +92,7 @@ object AlertNotifier {
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(if (test) "SnoreGuard — TEST ${step}/${totalSteps}" else "SnoreGuard — hrkanje ${step}/${totalSteps}")
-            .setContentText(if (test) "Alarm ${step}/${totalSteps} • proveri vibraciju GT 2" else "Upozorenje ${step}/${totalSteps} • hrkanje se nastavlja")
+            .setContentText(if (test) "Alarm ${step}/${totalSteps} • proveri vibraciju sata" else "Upozorenje ${step}/${totalSteps} • hrkanje se nastavlja")
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
             .setCategory(Notification.CATEGORY_REMINDER)

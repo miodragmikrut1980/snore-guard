@@ -167,6 +167,8 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.versionText).text = "v$installedVersion · build $installedBuild"
         store = SessionStore(this)
         settings = Settings(this)
+        // Installs from before the watch choice were built and tested only with Huawei GT 2.
+        if (settings.watchProfile == null && store.historySnapshot().isNotEmpty()) settings.watchProfile = WatchProfile.HUAWEI
         clipStore = SnoreClipStore(this)
         if (!MonitorService.isActive) store.recoverInterrupted()
         AlertNotifier.ensureChannels(this)
@@ -336,6 +338,8 @@ class MainActivity : Activity() {
         smart.isChecked = settings.smartFollowups
         smart.setOnCheckedChangeListener { _, checked -> settings.smartFollowups = checked }
 
+        findViewById<Button>(R.id.watchChoiceButton).setOnClickListener { chooseWatch() }
+        updateWatchChoice()
         val vibration = findViewById<Switch>(R.id.phoneVibrationSwitch)
         vibration.isChecked = settings.phoneVibration
         vibration.setOnCheckedChangeListener { _, checked ->
@@ -485,6 +489,34 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun updateWatchChoice() {
+        val profile = settings.watchProfile
+        findViewById<Button>(R.id.watchChoiceButton).text = "Sat: ${profile?.label ?: "izaberi"}"
+        findViewById<TextView>(R.id.watchChoiceNote).text = if (profile == null)
+            "Izaberi sat ili narukvicu da dobiješ pravo uputstvo. SnoreGuard šalje obaveštenje, a aplikacija sata odlučuje da li sat vibrira."
+            else "${profile.companionApp.replaceFirstChar { it.uppercase() }} · ${profile.statusNote}. ${profile.tip}"
+    }
+
+    private fun chooseWatch() {
+        val profiles = WatchProfile.values()
+        val current = profiles.indexOf(settings.watchProfile)
+        AlertDialog.Builder(this)
+            .setTitle("Koji sat ili narukvicu koristiš?")
+            .setSingleChoiceItems(profiles.map { it.label }.toTypedArray(), current) { dialog, which ->
+                val picked = profiles[which]
+                if (picked != settings.watchProfile) {
+                    settings.watchProfile = picked
+                    // Vibration was confirmed for the old watch, not the new one.
+                    settings.clearWatchConfirmation()
+                }
+                dialog.dismiss()
+                updateWatchChoice()
+                refresh()
+            }
+            .setNegativeButton("Otkaži", null)
+            .show()
+    }
+
     private fun selectTab(index: Int) {
         val scroll = findViewById<android.widget.ScrollView>(R.id.pageScroll)
         if (navigationReady && index != currentTab) tabScroll[currentTab] = scroll.scrollY
@@ -606,7 +638,7 @@ class MainActivity : Activity() {
             (if (r.optBoolean("batteryExemptAtStart")) "da" else "ne") + " · štednja baterije: " +
             (if (r.optBoolean("powerSaveAtStart")) "uključena" else "isključena") + "\n" +
             "Završetak: " + stop.ifBlank { "sesija u toku" } +
-            "\nVibracija GT 2 nije potvrđena."
+            "\nVibracija sata nije potvrđena."
     }
 
     private fun showArchive(rows: List<JSONObject>, item: JSONObject?) {
@@ -865,7 +897,7 @@ class MainActivity : Activity() {
             }
             val manager = getSystemService(android.app.NotificationManager::class.java)
             if (!isTest && !AlertNotifier.canPostWatchAlert(this)) {
-                toast("Obaveštenja i kanal alarma moraju biti uključeni za GT 2.")
+                toast("Obaveštenja i kanal alarma moraju biti uključeni da bi sat vibrirao.")
                 return
             }
             try {
@@ -1092,7 +1124,7 @@ class MainActivity : Activity() {
         val aiGaps = if (item.has("inferenceGaps5s")) {
             "Zastoji AI analize duži od 5 s: ${item.optInt("inferenceGaps5s")} • " +
                 "najduži razmak: ${item.optLong("maxInferenceGapMs") / 1000.0} s. " +
-                "To nije potvrda da je GT 2 vibrirao."
+                "To nije potvrda da je sat vibrirao."
         } else "Dijagnostika zastoja nije dostupna za ovu stariju sesiju."
         diagnostics.text = "Obrađeno prozora: $frames • bazni prag: ${"%.2f".format(Locale.US, threshold)}\n$aiGaps\n$freshness\n\n" +
             reliabilitySummary(item)
@@ -1524,7 +1556,7 @@ class MainActivity : Activity() {
             if (isDestroyed || isFinishing || generation != sleepGeneration || currentTab != 1 ||
                 checkSelfPermission("android.permission.health.READ_SLEEP") != PackageManager.PERMISSION_GRANTED) return@read
             if (nights.isNullOrEmpty()) {
-                details.text = error ?: "Nema preklapajućeg sna. Sinhronizuj GT2 u Huawei Health, proveri deljenje sna i izvore u Health Connect. Stariji podaci mogu biti nedostupni."
+                details.text = error ?: "Nema preklapajućeg sna. Sinhronizuj sat u aplikaciji ${settings.watch.companionApp}, proveri deljenje sna i izvore u Health Connect. Stariji podaci mogu biti nedostupni."
                 return@read
             }
             if (nights.size == 1) renderSleep(item, nights.first())
@@ -2314,7 +2346,7 @@ class MainActivity : Activity() {
         val durationSeconds = (plan.steps - 1) * plan.intervalSeconds
         testBurst.text = "Test alarma ×${plan.steps} (${durationSeconds} sekundi)"
         testBurst.isEnabled = true
-        testBurstStatus.text = "Test šalje maksimalni izabrani broj. GT 2 vibraciju proveri na satu."
+        testBurstStatus.text = "Test šalje maksimalni izabrani broj. Vibraciju proveri na satu."
         findViewById<TextView>(R.id.customAlarmSummary).text = plan.description() +
             "\nIzmene važe od sledeće sesije. Test proverava maksimum; ne menja jačinu motora sata."
     }
@@ -2349,7 +2381,7 @@ class MainActivity : Activity() {
         }
         panel.addView(escalation)
         panel.addView(TextView(this).apply {
-            text = "Počinje jednim upozorenjem; ako se detekcija nastavlja, naredne serije rastu do izabranog maksimuma. Posle 30 s bez detekcije vraća se na jedno. Kraći razmak ne garantuje svaku vibraciju GT 2."
+            text = "Počinje jednim upozorenjem; ako se detekcija nastavlja, naredne serije rastu do izabranog maksimuma. Posle 30 s bez detekcije vraća se na jedno. Kraći razmak ne garantuje svaku vibraciju sata."
             setTextColor(getColor(R.color.text_secondary))
         })
         fun save(plan: AlarmPlan) {
@@ -2642,10 +2674,11 @@ class MainActivity : Activity() {
             if (sectionStates[R.id.testsPanel] != true) findViewById<Button>(R.id.testsToggle).performClick()
             requirePermissionsThen("test_burst")
         }
-        row("Huawei Health · podešavanje sata") {
-            val launch = packageManager.getLaunchIntentForPackage("com.huawei.health")
-            if (launch != null) openPermissionSettings(launch)
-            else openPermissionSettings(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        row("Sat: ${settings.watchProfile?.label ?: "nije izabran"} · promeni") { permissionCenter?.dismiss(); chooseWatch() }
+        val watchApp = settings.watch.packages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        row("${settings.watch.companionApp.replaceFirstChar { it.uppercase() }} · podešavanje sata") {
+            if (watchApp != null) openPermissionSettings(watchApp)
+            else { toast(settings.watch.tip) }
         }
         row("Health Connect · opcionalno") {
             if (Build.VERSION.SDK_INT >= 34) openPermissionSettings(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
@@ -2696,7 +2729,7 @@ class MainActivity : Activity() {
             else -> "⚠ Android režim Ne uznemiravaj može ograničiti upozorenja."
         }
         if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
-            lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i Huawei Health. Proveri i automatsko pokretanje Huawei Health; nazivi zavise od verzije sistema."
+            lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i ${settings.watch.companionApp}. Proveri i automatsko pokretanje; nazivi zavise od verzije sistema."
         }
         val hours = Settings.timeLabel(settings.windowStartMinutes) + "–" +
             Settings.timeLabel(settings.windowEndMinutes)
@@ -2709,10 +2742,10 @@ class MainActivity : Activity() {
         lines += if (settings.saveSnoreClips) {
             "ℹ Snimanje kratkih WAV isečaka je uključeno."
         } else "✓ Čuvanje zvuka je isključeno."
-        lines += "ℹ Huawei Health: proveri vezu sa GT 2, dozvolu pristupa obaveštenjima i da je SnoreGuard na listi aplikacija za obaveštenja. Na satu proveri DND. Pokreni test i potvrdi vibraciju svake poruke."
+        lines += "ℹ Sat: ${settings.watchProfile?.label ?: "nije izabran"} (${settings.watch.statusNote}). ${settings.watch.tip} Pokreni test i potvrdi vibraciju svake poruke."
         lines += if (settings.watchConfirmed()) "✓ Ručno si potvrdio sve vibracije u prethodnih 7 dana za isti plan."
             else "⚠ Nema sveže ručne potvrde testa za ovaj plan."
-        lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja Huawei Health i HyperOS nije moguće pouzdano proveriti iz SnoreGuard-a."
+        lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja aplikacije ${settings.watch.companionApp} i sistema nije moguće pouzdano proveriti iz SnoreGuard-a."
         return lines.joinToString("\n")
     }
 

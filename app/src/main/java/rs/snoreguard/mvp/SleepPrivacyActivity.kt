@@ -17,7 +17,7 @@ class SleepPrivacyActivity : Activity() {
                 "Podaci o snu prikazuju se lokalno, ne šalju se na server, ne čuvaju se u istoriji SnoreGuarda i ne ulaze u njegov backup. " +
                 "Aplikacija ne menja podatke u Health Connect niti koristi faze sna za automatsko slanje alarma. " +
                 "Dozvolu možeš opozvati u Android podešavanjima Health Connect. " +
-                "Podaci izvora, uključujući Huawei Health, zavise od njihove sinhronizacije. Ovo nije medicinski uređaj."
+                "Podaci izvora, na primer Huawei Health, Samsung Health ili aplikacije drugog sata, zavise od njihove sinhronizacije. Ovo nije medicinski uređaj."
         })
     }
 }

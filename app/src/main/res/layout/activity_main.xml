@@ -119,7 +119,7 @@
         <Button android:id="@+id/testsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Testovi alarma i mikrofona  +"/>
         <LinearLayout android:id="@+id/testsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
         <Button android:id="@+id/testButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
-            android:layout_marginTop="14dp" android:text="Test obaveštenja → Huawei GT 2"
+            android:layout_marginTop="14dp" android:text="Test obaveštenja → sat"
             android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
             android:background="@drawable/bg_secondary" />
 
@@ -519,11 +519,16 @@
             <TextView android:id="@+id/smartFollowupsNote" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Opcionalno: prekini dodatne alarme ako AI ne detektuje hrkanje 10 s uz kontinuiranu analizu. Prvi alarm i maksimum režima ostaju isti. Važi od sledeće sesije."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
+            <Button android:id="@+id/watchChoiceButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginTop="14dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false"
+                android:textSize="15sp" android:text="Sat: izaberi" android:contentDescription="Izbor sata ili narukvice" />
+            <TextView android:id="@+id/watchChoiceNote" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="5dp" android:textSize="12sp" android:textColor="@color/text_secondary" />
             <Switch android:id="@+id/phoneVibrationSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:layout_marginTop="14dp" android:text="Vibracija i na telefonu" android:textColor="@color/text_primary"
                 android:textSize="14sp" android:checked="false" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Isključi ako želiš samo sat. Huawei Health može da odlučuje nezavisno od telefona."
+                android:text="Isključi ako želiš samo sat. Aplikacija sata može da odlučuje nezavisno od telefona."
                 android:layout_marginTop="5dp" android:textSize="12sp" android:textColor="@color/text_secondary" />
         </LinearLayout>
 

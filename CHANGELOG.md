@@ -1,3 +1,9 @@
+## v1.0.0-rc.27 — Any watch, not only Huawei GT 2
+
+- New "Sat" choice in Settings and in the setup guide: Huawei/Honor, Samsung Galaxy Watch, Wear OS, Amazfit, Xiaomi/Redmi, Garmin, or another watch. Guidance, the companion-app shortcut and readiness checks follow the chosen watch.
+- Only Huawei is marked as tested on real nights; every other watch says "treba proveriti" until someone confirms it. Changing the watch clears the old vibration confirmation.
+- Installs that already have nights keep Huawei automatically. Texts no longer say "GT 2" where any watch applies.
+
 ## v1.0.0-rc.26 — Design C "Lavanda"
 
 - New look from proposal C: lavender background, violet accent, white cards with 26 dp corners and a soft shadow, pill-shaped navigation highlight. Night mode uses a deep violet variant of the same palette.
