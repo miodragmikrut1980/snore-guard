@@ -667,7 +667,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
         renderNightNav(rows, item)
         // Noć shows only last night's score; the full report is in Izveštaji.
-        renderNightCard(R.id.lastNightCard, R.id.nightScore, 0, 0, latest, rows)
+        renderNightCard(R.id.lastNightCard, 0, 0, 0, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
         // Without a selected night there is nothing to unfold; never show an older night's details.
         val details = findViewById<android.view.View>(R.id.nightDetailsPanel)
