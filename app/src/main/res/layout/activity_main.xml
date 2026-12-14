@@ -242,7 +242,7 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Skor svake noći u poslednjih 5 nedelja. Prazno polje: bez praćenja."/>
                     <rs.snoreguard.mvp.CalendarHeatView android:id="@+id/calendarHeat" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                <LinearLayout android:id="@+id/weekdayCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
                     <TextView android:id="@+id/weekdayTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Po danima u nedelji" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
                     <TextView android:id="@+id/weekdayNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Prosečan skor za svaki dan, kad dan ima bar 2 noći."/>
                     <rs.snoreguard.mvp.WeekdayBarsView android:id="@+id/weekdayBars" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
