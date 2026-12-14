@@ -63,7 +63,8 @@ class PremiumUiSmokeTest {
                     for(i in tabs.indices) {
                         scenario.onActivity { activity ->
                             activity.findViewById<Button>(tabs[i]).performClick()
-                            assertTrue(activity.findViewById<Button>(tabs[i]).isSelected)
+                            // The hidden Snimci button belongs to Izveštaji, which stays highlighted.
+                            assertTrue(activity.findViewById<Button>(tabs[AppNavigation.highlightedTab(i)]).isSelected)
                             assertTrue(activity.findViewById<Button>(tabs[i]).compoundDrawables[1]!=null)
                             val scroll=activity.findViewById<android.widget.ScrollView>(R.id.pageScroll)
                             scroll.scrollTo(0,0)
