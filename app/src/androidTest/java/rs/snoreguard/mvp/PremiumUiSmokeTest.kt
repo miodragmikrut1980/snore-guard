@@ -18,7 +18,7 @@ class PremiumUiSmokeTest {
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
                 // Noć keeps only what is needed before sleep; details live in Reports.
-                assertNull(activity.findViewById<View>(R.id.pageMonitor).findViewById<View>(R.id.nightFlow))
+                assertEquals(0, countViews(activity.findViewById(R.id.pageMonitor), NightFlowChartView::class.java))
                 // The emulator has no nights, so the "Sinoć" card stays hidden.
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.lastNightCard).visibility)
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.pageSetup).visibility)
@@ -113,4 +113,8 @@ class PremiumUiSmokeTest {
             }
         } finally { settings.appearance=previous }
     }
+
+    private fun countViews(root: View, type: Class<*>): Int =
+        (if (type.isInstance(root)) 1 else 0) + if (root is android.view.ViewGroup)
+            (0 until root.childCount).sumOf { countViews(root.getChildAt(it), type) } else 0
 }

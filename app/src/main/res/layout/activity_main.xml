@@ -74,104 +74,14 @@
                 android:layout_marginTop="6dp" android:textColor="@color/text_primary" android:textSize="15sp" />
         </LinearLayout>
 
-        <TextView android:id="@+id/setupStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
-        <Button android:id="@+id/setupGuideButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Priprema telefona i sata  ›" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" android:layout_marginTop="6dp"/>
-        <TextView android:id="@+id/lastNightTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="Sinoć" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-        <TextView android:id="@+id/morningSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp"
-            android:text="Jutarnji izveštaj nakon prve završene sesije." android:textColor="@color/text_secondary" android:textSize="14sp" />
-        <LinearLayout android:id="@+id/nightCard" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
-            <rs.snoreguard.mvp.NightScoreView android:id="@+id/nightScore" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Tok noći" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                android:text="Koliko često je hrkanje detektovano u svakih 10 minuta. Tačke iznad su vibracije." android:textSize="13sp" android:textColor="@color/text_secondary"/>
-            <rs.snoreguard.mvp.NightFlowChartView android:id="@+id/nightFlow" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Najduže epizode" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.EpisodesView android:id="@+id/nightEpisodes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Vreme do tišine posle vibracije" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.ReactionStripView android:id="@+id/nightReaction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <TextView android:id="@+id/nightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                android:textSize="14sp" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.PauseStripView android:id="@+id/nightPauses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
-                android:textSize="12sp" android:textColor="@color/text_secondary"/>
-            <Button android:id="@+id/nightClipsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-                android:layout_marginTop="16dp" android:text="Preslušaj snimke" android:textAllCaps="false" android:textSize="15sp"
-                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <LinearLayout android:id="@+id/nightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
-        </LinearLayout>
-        <rs.snoreguard.mvp.MorningOverviewView android:id="@+id/morningOverview" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/openMorningStats" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:layout_marginTop="8dp" android:text="Detaljan izveštaj poslednje noći" android:textAllCaps="false"
-            android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" />
-        <Button android:id="@+id/testsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Testovi alarma i mikrofona  +"/>
-        <LinearLayout android:id="@+id/testsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <Button android:id="@+id/testButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
-            android:layout_marginTop="14dp" android:text="Test obaveštenja → sat"
-            android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:background="@drawable/bg_secondary" />
-
-        <Button android:id="@+id/testBurstButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
-            android:layout_marginTop="8dp" android:text="Test jačeg alarma ×3 (32 sekunde)"
-            android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:background="@drawable/bg_secondary" />
-        <TextView android:id="@+id/testBurstStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="7dp"
-            android:text="Test ×3 (0/16/32 s) radi i tokom dana. Ostavi aplikaciju otvorenu."
-            android:textColor="@color/text_secondary" android:textSize="12sp" />
-        <Button android:id="@+id/confirmWatchButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Potvrdi vibracije na satu" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" android:enabled="false" android:layout_marginTop="8dp"/>
-        <Button android:id="@+id/snoreTestButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="54dp" android:layout_marginTop="14dp"
-            android:text="Testiraj prepoznavanje hrkanja (90 s)"
-            android:textAllCaps="false" android:textStyle="bold"
-            android:textColor="@color/button_text" android:background="@drawable/bg_primary" />
-        <TextView android:id="@+id/snoreTestStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="Test mikrofona i AI hrkanja radi u bilo koje doba dana. Ne čuva snimke ni noćnu istoriju."
-            android:textSize="12sp" android:textColor="@color/text_secondary" />
-        </LinearLayout>
-        <Button android:id="@+id/diagnosticsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Tehnička dijagnostika  +"/>
-        <LinearLayout android:id="@+id/diagnosticsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <TextView android:id="@+id/diagnosticsText" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="13dp"
-            android:text="Dijagnostika će biti prikazana tokom praćenja."
-            android:textColor="@color/text_secondary" android:textSize="12sp" />
-        </LinearLayout>
-        <Button android:id="@+id/readinessToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Provera pre spavanja  +"/>
-        <LinearLayout android:id="@+id/readinessPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:text="Provera pre spavanja" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
-            android:orientation="vertical">
-            <Button android:id="@+id/readinessButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:minHeight="50dp" android:text="Proveri spremnost" android:textAllCaps="false"
-                android:textColor="@color/button_text" android:background="@drawable/bg_primary" />
-            <TextView android:id="@+id/readinessStatus" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                android:text="Proveri dozvole i režim štednje baterije pre spavanja."
-                android:textSize="13sp" android:textColor="@color/text_secondary" />
-            <Button android:id="@+id/appSettingsButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                android:text="Dozvole i obaveštenja" android:textAllCaps="false"
-                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-            <Button android:id="@+id/batterySettingsButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:text="Podešavanja baterije" android:textAllCaps="false"
-                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-        </LinearLayout>
+        <LinearLayout android:id="@+id/lastNightCard" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Sinoć" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+            <rs.snoreguard.mvp.NightScoreView android:id="@+id/nightScore" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
+            <Button android:id="@+id/openLastNightButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false"
+                android:textSize="15sp" android:text="Ceo izveštaj  ›" />
         </LinearLayout>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Nije medicinski uređaj niti test za apneju. Vibraciju sata treba proveriti tokom stvarnog sna."
@@ -420,7 +330,75 @@
     </LinearLayout>
     <!-- Priprema: subpage of Noć (filled in Task 2). -->
     <LinearLayout android:id="@+id/pageSetup" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone" />
+        android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone" >
+        <Button android:id="@+id/setupBackButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="8dp" android:text="‹  Noć" android:textAllCaps="false" android:textSize="15sp"
+            android:textColor="@color/text_primary" android:background="?android:attr/selectableItemBackground" android:paddingHorizontal="4dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:text="Priprema i testovi" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:text="Dozvole, provera pre spavanja i test sata na jednom mestu." android:textSize="14sp" android:textColor="@color/text_secondary" />
+        <Button android:id="@+id/setupGuideOpenButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+            android:layout_marginTop="14dp" android:background="@drawable/bg_primary" android:textColor="@color/button_text" android:textAllCaps="false"
+            android:textSize="16sp" android:text="Vodič za dozvole" />
+        <LinearLayout android:id="@+id/readinessPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" >
+        <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:text="Provera pre spavanja" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
+            android:orientation="vertical">
+            <Button android:id="@+id/readinessButton" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="50dp" android:text="Proveri spremnost" android:textAllCaps="false"
+                android:textColor="@color/button_text" android:background="@drawable/bg_primary" />
+            <TextView android:id="@+id/readinessStatus" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="Proveri dozvole i režim štednje baterije pre spavanja."
+                android:textSize="13sp" android:textColor="@color/text_secondary" />
+            <Button android:id="@+id/appSettingsButton" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="Dozvole i obaveštenja" android:textAllCaps="false"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            <Button android:id="@+id/batterySettingsButton" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="Podešavanja baterije" android:textAllCaps="false"
+                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+        </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp"
+            android:text="Testovi sata i mikrofona" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
+        <LinearLayout android:id="@+id/testsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" >
+        <Button android:id="@+id/testButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+            android:layout_marginTop="14dp" android:text="Test obaveštenja → sat"
+            android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
+            android:background="@drawable/bg_secondary" />
+
+        <Button android:id="@+id/testBurstButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+            android:layout_marginTop="8dp" android:text="Test jačeg alarma ×3 (32 sekunde)"
+            android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
+            android:background="@drawable/bg_secondary" />
+        <TextView android:id="@+id/testBurstStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="7dp"
+            android:text="Test ×3 (0/16/32 s) radi i tokom dana. Ostavi aplikaciju otvorenu."
+            android:textColor="@color/text_secondary" android:textSize="12sp" />
+        <Button android:id="@+id/confirmWatchButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Potvrdi vibracije na satu" android:textAllCaps="false" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" android:enabled="false" android:layout_marginTop="8dp"/>
+        <Button android:id="@+id/snoreTestButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="54dp" android:layout_marginTop="14dp"
+            android:text="Testiraj prepoznavanje hrkanja (90 s)"
+            android:textAllCaps="false" android:textStyle="bold"
+            android:textColor="@color/button_text" android:background="@drawable/bg_primary" />
+        <TextView android:id="@+id/snoreTestStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="Test mikrofona i AI hrkanja radi u bilo koje doba dana. Ne čuva snimke ni noćnu istoriju."
+            android:textSize="12sp" android:textColor="@color/text_secondary" />
+        </LinearLayout>
+        <Button android:id="@+id/diagnosticsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Tehnička dijagnostika  +"/>
+        <LinearLayout android:id="@+id/diagnosticsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+        <TextView android:id="@+id/diagnosticsText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="13dp"
+            android:text="Dijagnostika će biti prikazana tokom praćenja."
+            android:textColor="@color/text_secondary" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
     <LinearLayout android:id="@+id/pageSettings" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"

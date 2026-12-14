@@ -315,9 +315,10 @@ class MainActivity : Activity() {
         setupProfileControls()
         findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
         findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
-        findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
-        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { showSetupGuide() }
-        listOf(R.id.nightClipsButton, R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
+        findViewById<Button>(R.id.setupGuideOpenButton).setOnClickListener { showSetupGuide() }
+        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { selectTab(AppNavigation.SETUP) }
+        findViewById<Button>(R.id.setupBackButton).setOnClickListener { selectTab(AppNavigation.NIGHT) }
+        listOf(R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
             findViewById<android.view.View>(id).setOnClickListener { selectTab(if (id == R.id.clipsBackButton) 1 else 2) }
         }
         findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
@@ -367,7 +368,7 @@ class MainActivity : Activity() {
         listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings).forEachIndexed { i, id ->
             findViewById<Button>(id).setOnClickListener { selectTab(i) }
         }
-        findViewById<Button>(R.id.openMorningStats).setOnClickListener {
+        findViewById<Button>(R.id.openLastNightButton).setOnClickListener {
             selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
         findViewById<Button>(R.id.latestNightButton).setOnClickListener {
@@ -403,9 +404,7 @@ class MainActivity : Activity() {
 
     private fun setupPremiumControls(saved: Bundle?) {
         val sections = listOf(
-            Triple(R.id.testsToggle,R.id.testsPanel,"Testovi alarma i mikrofona"),
             Triple(R.id.diagnosticsToggle,R.id.diagnosticsPanel,"Tehnička dijagnostika"),
-            Triple(R.id.readinessToggle,R.id.readinessPanel,"Provera pre spavanja"),
             Triple(R.id.sleepToggle,R.id.sleepPanel,"Faze sna · Health Connect"),
             Triple(R.id.hourlyToggle,R.id.hourlyPanel,"Hrkanje po satima"),
             Triple(R.id.trendsToggle,R.id.trendsPanel,"Trendovi 7 / 30 dana"),
@@ -648,36 +647,14 @@ class MainActivity : Activity() {
         val latest = rows.firstOrNull()
         val metrics = latest?.let { NightReport.metrics(it) }
         val response = latest?.let { AlertResponseRecord.read(it) }
-        findViewById<TextView>(R.id.morningSummary).text = latest?.let {
-            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
-                "\nHrkanja i serije alarma nisu isto: jedna serija može obuhvatiti više hrkaja." +
-                "\nHrkaji tokom pauze su deo ukupnog broja, ne dodatni hrkaji. Crtica znači da podatak nije zabeležen."
-        } ?: "Još nema završene sesije."
-        findViewById<MorningOverviewView>(R.id.morningOverview).render(if(latest==null) emptyList() else listOf(
-            (latest?.optInt("episodes")?.toString() ?: "—") to
-                (if (latest?.optString("detectorVersion") == "breaths_v1") "Detektovani hrkaji" else "Detektovani događaji"),
-            (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
-            (latest?.let { if (it.has("alerts")) it.optInt("alerts").toString() else "—" } ?: "—") to "Ukupno serija alarma",
-            (response?.assessed?.toString() ?: "—") to "Procenjene serije alarma",
-            (latest?.let { if (it.has("cooldownEpisodesV1")) it.optInt("cooldownEpisodesV1").toString() else "—" } ?: "—") to "Hrkaji tokom pauze alarma",
-            (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje u prvih 30 s",
-            (response?.let { if (it.assessed > 0) NightReport.decimal(100.0 * it.quiet / it.assessed) + "%" else "—" } ?: "—") to "Bez povratka do 60 s",
-            (response?.timing?.let { val completed = it.returns + it.noReturn10m; if (completed > 0) NightReport.decimal(100.0 * it.noReturn10m / completed) + "%" else "—" } ?: "—") to "Bez povratka tokom 10 min",
-            (metrics?.coverage?.let { NightReport.decimal(it*100) + "%" } ?: "—") to "Pokrivenost analize",
-            (response?.let { if (it.assessed > 0) "${it.settled}/${it.assessed}" else "—" } ?: "—") to "Smirene serije / procenjene serije",
-            (response?.timing?.meanQuietSeconds?.let {
-                val seconds = kotlin.math.round(it).toLong()
-                "${seconds / 60}m ${seconds % 60}s"
-            } ?: "—") to "Prosečna tišina do izmerenog povratka"
-        ))
-        findViewById<Button>(R.id.openMorningStats).isEnabled = rows.isNotEmpty()
         findViewById<TextView>(R.id.selectedNightSummary).text = item?.let {
             dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
                 "\n" + alarmPlanLabel(it)
         } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
         renderNightNav(rows, item)
-        renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, R.id.nightFactors, latest, rows)
+        // Noć shows only last night's score; the full report is in Izveštaji.
+        renderNightCard(R.id.lastNightCard, R.id.nightScore, 0, 0, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
     }
 
@@ -795,6 +772,7 @@ class MainActivity : Activity() {
             (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
             "${minutes / 60} h ${minutes % 60} min" to "praćenja",
             (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
+        if (cardId == R.id.lastNightCard) return
         val offsets = if (item.has("eventOffsetsV1"))
             SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
         val notifications = if (item.has("notificationOffsetsV1"))
@@ -812,14 +790,13 @@ class MainActivity : Activity() {
                     TrendCharts.endedByAlarm(e, start, response?.series))
             }
         }
-        findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
-        val isLatestCard = cardId == R.id.nightCard
+        findViewById<EpisodesView>(R.id.selectedNightEpisodes).show(episodeItems)
         val reactionSeries = response?.series.orEmpty()
-        findViewById<ReactionStripView>(if (isLatestCard) R.id.nightReaction else R.id.selectedNightReaction).show(
+        findViewById<ReactionStripView>(R.id.selectedNightReaction).show(
             reactionSeries.mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } },
             reactionSeries.count { it.outcome == AlertResponseTracker.Outcome.CONTINUED })
-        val pauseSummary = findViewById<TextView>(if (isLatestCard) R.id.nightPausesSummary else R.id.selectedNightPausesSummary)
-        val pauseStrip = findViewById<PauseStripView>(if (isLatestCard) R.id.nightPauses else R.id.selectedNightPauses)
+        val pauseSummary = findViewById<TextView>(R.id.selectedNightPausesSummary)
+        val pauseStrip = findViewById<PauseStripView>(R.id.selectedNightPauses)
         if (!item.has(SessionStore.PAUSE_COUNT)) {
             pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
             pauseStrip.show(emptyList(), start, end)
@@ -940,11 +917,6 @@ class MainActivity : Activity() {
     private fun refresh() {
         val running = MonitorService.isActive
         val testing = running && MonitorService.isTestSession
-        if (testing || (::manualBurst.isInitialized && manualBurst.isRunning)) {
-            sectionStates[R.id.testsPanel] = true
-            findViewById<android.view.View>(R.id.testsPanel).visibility = android.view.View.VISIBLE
-            findViewById<Button>(R.id.testsToggle).text = "Testovi alarma i mikrofona  −"
-        }
         startStop.text = if (running) "Zaustavi praćenje" else "Počni spavanje"
         renderHomeHeader()
         startStop.isEnabled = !fullBackupBusy
@@ -1052,7 +1024,7 @@ class MainActivity : Activity() {
         listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
-        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
+        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
             R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
             R.id.trendsToggle, R.id.comparisonDetails,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
@@ -1069,7 +1041,7 @@ class MainActivity : Activity() {
         }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
         listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
-            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
+            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard).forEach { findViewById<android.view.View>(it).visibility = shown }
         if (advanced) return
         listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
             R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->
@@ -2524,18 +2496,11 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.readyTitle).text = title
         findViewById<TextView>(R.id.readySubtitle).text = subtitle
         findViewById<android.view.View>(R.id.readyRow).contentDescription = "$title. $subtitle"
-        val summary=findViewById<TextView>(R.id.setupStatus)
-        summary.text=when {
-            check.blocked -> "Potrebno podešavanje · mikrofon ili Android alarm nije spreman"
-            check.caution -> "Android alarm je dostupan · proveri bateriju, DND i sat"
-            else -> "Android provere uredne · test sata si ranije potvrdio"
-        }
-        summary.setTextColor(getColor(if(check.blocked) R.color.danger else if(check.caution) R.color.warning else R.color.primary))
         findViewById<Button>(R.id.confirmWatchButton).isEnabled =
             !MonitorService.isActive && !manualBurst.isRunning &&
             ProductionReadiness.confirmationValid(now,watchTestCompletedAt,watchTestCompletedFingerprint,fingerprint) &&
             now-watchTestCompletedAt <= 10*60*1000L
-        if (sectionStates[R.id.readinessPanel]==true) readinessStatus.text=evaluateReadiness()
+        if (currentTab == AppNavigation.SETUP) readinessStatus.text=evaluateReadiness()
     }
 
     private fun confirmWatchTest() {
@@ -2675,8 +2640,8 @@ class MainActivity : Activity() {
             openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         }
         row("${mark(watch)} Test vibracije sata") {
-            selectTab(0)
-            if (sectionStates[R.id.testsPanel] != true) findViewById<Button>(R.id.testsToggle).performClick()
+            permissionCenter?.dismiss()
+            selectTab(AppNavigation.SETUP)
             requirePermissionsThen("test_burst")
         }
         row("Sat: ${settings.watchProfile?.label ?: "nije izabran"} · promeni") { permissionCenter?.dismiss(); chooseWatch() }
