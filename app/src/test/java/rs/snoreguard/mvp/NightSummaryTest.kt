@@ -17,30 +17,39 @@ class NightSummaryTest {
         assertEquals("Malo hrkanja", NightSummary.headline(10))
         assertEquals("Umereno hrkanje", NightSummary.headline(40))
         assertEquals("Mnogo hrkanja", NightSummary.headline(80))
-        assertEquals("Noć je prekratka za procenu", NightSummary.headline(null))
+        assertEquals("Nema skora za ovu noć", NightSummary.headline(null))
     }
 
-    @Test fun sentencesSayWhatHappenedInPlainWords() {
+    @Test fun sentencesNeverClaimTheWatchVibrated() {
         assertEquals(listOf(
             "Hrkanje: oko 14 s tokom 6 h 55 min praćenja.",
-            "Sat je zavibrirao 6 puta. Posle 5 od 5 vibracija hrkanje je prestalo.",
-            "Bolje nego tvoj prosek poslednjih noći."),
+            "SnoreGuard je poslao 6 vibracija na sat. Posle 5 od 5 vibracija hrkanje je prestalo u roku od 30 s.",
+            "Manje hrkanja nego tvoj prosek (9)."),
             NightSummary.sentences(snoreSeconds = 14, monitoredSeconds = 6 * 3600 + 55 * 60,
-                alertSeries = 6, settled = 5, assessed = 5, score = 2, average = 9))
+                alertSeries = 6, settled = 5, assessed = 5, score = 2, average = 9, watchConfirmed = true))
     }
 
-    @Test fun noAlarmsAndNoHistoryKeepItShort() {
-        assertEquals(listOf("Hrkanje: oko 0 s tokom 7 h praćenja.", "Sat nije morao da vibrira."),
-            NightSummary.sentences(0, 7 * 3600, alertSeries = 0, settled = 0, assessed = 0, score = 0, average = null))
+    @Test fun noVibrationNeeded() {
+        assertEquals(listOf("Hrkanje: oko 0 s tokom 7 h praćenja.", "Nije bilo potrebe za vibracijom."),
+            NightSummary.sentences(0, 7 * 3600, 0, 0, 0, 0, null, watchConfirmed = false))
     }
 
-    @Test fun vibrationWithoutAssessmentDoesNotClaimAnEffect() {
-        assertEquals("Sat je zavibrirao 1 put.",
-            NightSummary.sentences(30, 3600, 1, 0, 0, 3, null)[1])
+    @Test fun vibrationCountsAreDeclinedAndUnprovenWatchIsFlagged() {
+        val one = NightSummary.sentences(30, 3600, 1, 0, 0, 3, null, watchConfirmed = false)
+        assertEquals("SnoreGuard je poslao 1 vibraciju na sat.", one[1])
+        assertEquals("Vibracija na satu još nije proverena probom — proba je u Pripremi.", one[2])
+        assertEquals("SnoreGuard je poslao 3 vibracije na sat.", NightSummary.sentences(30, 3600, 3, 0, 0, 3, null, true)[1])
     }
 
-    @Test fun worseAndEqualComparisons() {
-        assertEquals("Više nego tvoj prosek poslednjih noći.", NightSummary.sentences(60, 3600, 0, 0, 0, 30, 10).last())
-        assertEquals("Kao tvoj prosek poslednjih noći.", NightSummary.sentences(60, 3600, 0, 0, 0, 10, 10).last())
+    @Test fun comparisonsAreParallelAndCarryTheAverage() {
+        assertEquals("Više hrkanja nego tvoj prosek (10).", NightSummary.sentences(60, 3600, 0, 0, 0, 30, 10, true).last())
+        assertEquals("Oko tvog proseka (10).", NightSummary.sentences(60, 3600, 0, 0, 0, 10, 10, true).last())
+    }
+
+    @Test fun missingScoreSaysWhy() {
+        assertEquals("Praćenje je trajalo kraće od 30 min — premalo za skor.", NightSummary.missingScore(20 * 60, 0.95))
+        assertEquals("Skor nije izračunat: analizirano je samo 52% noći. Mikrofon je možda bio zauzet ili je praćenje prekinuto.",
+            NightSummary.missingScore(7 * 3600, 0.52))
+        assertEquals("Skor nije dostupan za ovu noć.", NightSummary.missingScore(7 * 3600, null))
     }
 }
