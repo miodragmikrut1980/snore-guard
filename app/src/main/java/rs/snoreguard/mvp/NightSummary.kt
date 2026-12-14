@@ -93,4 +93,21 @@ object NightSummary {
         return listOf(time to "hrkanja$share", "$alertSeries" to "vibracija",
             (if (assessed > 0) "$settled od $assessed" else "—") to "pomoglo")
     }
+
+    /** Short band word for tables ("12 · malo"). */
+    fun band(score: Int): String = when {
+        score <= 5 -> "skoro bez"
+        score <= 25 -> "malo"
+        score <= 60 -> "umereno"
+        else -> "mnogo"
+    }
+
+    /** One row of the doctor overview table: monitored, score, snoring, vibrations, helped, factors. */
+    fun overviewCells(monitoredSeconds: Long, score: Int?, snoreSeconds: Long, positivePercent: Double?,
+                      alertSeries: Int, settled: Int, assessed: Int, factors: List<String>): List<String> {
+        val stats = scoreStats(snoreSeconds, null, alertSeries, settled, assessed)
+        val share = positivePercent?.takeIf { it.isFinite() }?.let { " (${kotlin.math.round(it).toInt()}%)" } ?: ""
+        return listOf(duration(monitoredSeconds), score?.let { "$it · ${band(it)}" } ?: "—", stats[0].first + share,
+            stats[1].first, stats[2].first, factors.joinToString(", ").ifEmpty { "—" })
+    }
 }

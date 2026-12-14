@@ -238,7 +238,7 @@ class MainActivity : Activity() {
                 toast("Za PDF je potrebna završena sesija i zaustavljeno praćenje.")
             } else {
                 AlertDialog.Builder(this).setTitle("Izveštaj za lekara")
-                    .setMessage("PDF sadrži do sedam završenih sesija, statistiku i broj ocena. Ne sadrži WAV snimke ni beleške. Sačuvaj ga privatno.")
+                    .setMessage("PDF ima pregled do sedam noći na prvoj strani, pa po jednu stranu za svaku noć. Ne sadrži WAV snimke ni beleške. Sačuvaj ga privatno.")
                     .setNegativeButton("Otkaži", null)
                     .setPositiveButton("Izvezi PDF") { _, _ ->
                         createDocument("application/pdf", "SnoreGuard-izvestaj.pdf", REQUEST_DOCTOR_PDF)
