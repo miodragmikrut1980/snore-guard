@@ -160,8 +160,8 @@ class StatsDashboardView @JvmOverloads constructor(context: Context, attrs: Attr
             toggle.text=if(expanded) "Sakrij tehničke detalje" else "Prikaži tehničke detalje"
         }
         metricRow(details,"Pozitivni AI prozori",percent(result?.positivePercent))
-        metricRow(details,"Indeks (zaokruženo)",result?.score?.let { "$it / 100" } ?: "—")
-        addText(details,"Indeks je zaokružen udeo pozitivnih AI prozora, ne jačina hrkanja. Vrednost 0 može značiti udeo manji od 0,5%.",12f,muted,top=8)
+        metricRow(details,"Skor hrkanja",result?.let { NightCharts.score(it.positivePercent, it.score) }?.let { "$it / 100" } ?: "—")
+        addText(details,"Skor = udeo noći sa hrkanjem × 4; četvrtina noći = 100. Ne meri jačinu zvuka.",12f,muted,top=8)
         if(response!=null) {
             metricRow(details,"Procenjene / započete serije","${response.assessed} / ${response.started}")
             metricRow(details,"Bez povratka do 60 s",percent(response.quietPercent))

@@ -1,3 +1,12 @@
+## v1.0.0-rc.31 — One number, honest words
+
+- One 0–100 number everywhere: the doctor PDF and the advanced view now show the same "Skor hrkanja" as the app (it was 40 in the app and 10 in the PDF for the same night), plus the raw share as a percentage and a one-line formula.
+- Gauge ends say "malo" / "mnogo": the score measures how much of the night, not loudness.
+- No vibration claims: "SnoreGuard je poslao 6 vibracija na sat", with a reminder when the watch test is not confirmed.
+- Comparisons are parallel and carry the average ("Manje hrkanja nego tvoj prosek (32).").
+- A night without a score says why: too short, or only part of it analysed.
+- One vocabulary: hrkaj, vibracija, skor hrkanja. Alarm choice reads "Koliko puta da zavibrira: 1× / 2× / 3×"; sensitivity "Samo jasno / Srednje / I tiše"; the setup guide uses "ti".
+
 ## v1.0.0-rc.30 — Last night in plain words
 
 - "Sinoć" on the Noć screen is a headline and two or three sentences ("Hrkanje: oko 14 s tokom 6 h 55 min praćenja.", "Sat je zavibrirao 6 puta. Posle 5 od 5 vibracija hrkanje je prestalo.") instead of a gauge and truncated numbers.

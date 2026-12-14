@@ -94,8 +94,8 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         text.typeface = Fonts.semibold(context)
         text.color = secondary
         canvas.drawText("od 100 · manje je bolje", cx, gaugeBottom + 10 * d, text)
-        canvas.drawText("tiho", cx - radius, gaugeBottom + stroke / 2 + 14 * sp, text)
-        canvas.drawText("glasno", cx + radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+        canvas.drawText("malo", cx - radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+        canvas.drawText("mnogo", cx + radius, gaugeBottom + stroke / 2 + 14 * sp, text)
 
         val labelY = gaugeBottom + stroke / 2 + 12 * d + 20 * sp
         text.color = primary

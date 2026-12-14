@@ -44,17 +44,19 @@ object NightReport {
                 line(date.format(Date(start)) + " – " + date.format(Date(end)))
                 line("Trajanje praćenja: " + decimal((end - start).coerceAtLeast(0L) / 3600000.0) + " h")
                 line("Detektor: " + if (item.optString("detectorVersion") == "breaths_v1") "breaths_v1" else "starija verzija")
-                line("Osetljivost: " + Sensitivity.values().firstOrNull { it.name == item.optString("sensitivity") }?.name.orEmpty())
-                line("Detektovani događaji: " + item.optInt("episodes"))
-                line("Serije alarma: " + item.optInt("alerts") + " | Poslata obaveštenja: " +
+                line("Osetljivost: " + when (item.optString("sensitivity")) { "LOW" -> "niska (samo jasno hrkanje)"; "HIGH" -> "visoka (i tiše hrkanje)"; "NORMAL" -> "srednja"; else -> "nepoznata" })
+                line("Prepoznati hrkaji: " + item.optInt("episodes"))
+                line("Vibracije poslate na sat: " + item.optInt("alerts") + " | Poslata obaveštenja: " +
                     if (item.has("notifications")) item.optInt("notifications").toString() else "nema podatka")
                 val result = metrics(item)
                 if (result != null) {
                     line("Analizirani zvuk: " + decimal(result.analysedHours) + " h")
                     line("Pokrivenost analize: " + decimal(result.coverage * 100) + "%")
-                    line("Događaji po analiziranom satu: " + decimal(result.eventsPerHour))
-                    line("Pozitivni AI prozori: " + decimal(result.positivePercent) + "%")
-                    line("Indeks hrkanja (0–100): " + (result.score?.toString() ?: "nedovoljno podataka"))
+                    line("Hrkaji po analiziranom satu: " + decimal(result.eventsPerHour))
+                    val score = NightCharts.score(result.positivePercent, result.score)
+                    line("Skor hrkanja: " + (score?.let { "$it / 100 (" + NightSummary.headline(it) + ")" } ?: "nedovoljno podataka"))
+                    line("Hrkanje u " + decimal(result.positivePercent) + "% analiziranog zvuka")
+                    line("Skor = udeo noći sa hrkanjem × 4; četvrtina noći = 100. Ne meri jačinu zvuka.", 10f)
                 } else line("Normalizovani pokazatelji nisu dostupni.")
                 if (item.has("inferenceGaps5s")) line("AI zastoji preko 5 s: " + item.optInt("inferenceGaps5s"))
                 if (item.has(SessionStore.PAUSE_COUNT)) {

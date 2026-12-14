@@ -608,9 +608,9 @@ class MainActivity : Activity() {
         val result = NightReport.metrics(item)
         return dateFormat.format(Date(start)) + " – " + dateFormat.format(Date(end)) +
             "\nPraćenje: " + NightReport.decimal((end - start).coerceAtLeast(0) / 3600000.0) + " h" +
-            "\nDetektovani događaji: " + item.optInt("episodes") +
+            "\nPrepoznati hrkaji: " + item.optInt("episodes") +
             "\n" + (result?.let { "Hrkanja po analiziranom satu: " + NightReport.decimal(it.eventsPerHour) } ?: "Stopa hrkanja nije dostupna") +
-            "\nSerije alarma: " + item.optInt("alerts") + " • obaveštenja: " +
+            "\nVibracije poslate na sat: " + item.optInt("alerts") + " • obaveštenja: " +
             (if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato") +
             "\n" + alarmPlanLabel(item) + "\n\n" + reliabilitySummary(item)
     }
@@ -779,7 +779,10 @@ class MainActivity : Activity() {
         // One estimate everywhere: snoring frames × window step, as in the live counters.
         val snoreSeconds = item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 1_000L
         val sentences = NightSummary.sentences(snoreSeconds, (end - start).coerceAtLeast(0L) / 1_000L,
-            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0, score, average).joinToString("\n")
+            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0, score, average,
+            settings.watchConfirmed(System.currentTimeMillis())).let { lines ->
+                if (score == null) listOf(NightSummary.missingScore((end - start).coerceAtLeast(0L) / 1_000L, metrics?.coverage)) + lines else lines
+            }.joinToString("\n")
         if (cardId == R.id.lastNightCard) {
             findViewById<TextView>(R.id.lastNightHeadline).text = NightSummary.headline(score)
             findViewById<TextView>(R.id.lastNightText).text = sentences
@@ -985,7 +988,7 @@ class MainActivity : Activity() {
             confidence.text = if (age > 30_000L) {
                 "⚠ Nema novih rezultata više od 30 s — proveri dijagnostiku."
             } else if (active.optBoolean("modelActive")) {
-                "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
+                "YAMNet lokalno • YAMNet verovatnoća: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
             confidence.typeface = if (age > 30_000L) Fonts.bold(this@MainActivity) else Fonts.regular(this@MainActivity)
         } else {
@@ -1065,9 +1068,9 @@ class MainActivity : Activity() {
     private fun showStats(item: JSONObject?, active: Boolean) {
         if (item == null) {
             sessionTime.text = "Još nema praćenja"
-            episodeStats.text = "Epizode hrkanja: 0"
+            episodeStats.text = "Prepoznati hrkaji: 0"
             snoreStats.text = "Procenjeno hrkanje: 0 s"
-            alertStats.text = "Serije alarma: 0 · Predato Androidu: 0"
+            alertStats.text = "Vibracije: 0 · Predato Androidu: 0"
             return
         }
         val begin = item.optLong("start")
@@ -1086,7 +1089,7 @@ class MainActivity : Activity() {
         val deliveryDetails = reliability?.let {
             "\nBlokirana: ${it.optInt("blocked")} · Greške slanja: ${it.optInt("sendErrors")}"
         } ?: "\nDetalji slanja nisu dostupni."
-        alertStats.text = "Serije alarma: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
+        alertStats.text = "Vibracije poslate na sat: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
             deliveryDetails + "\nVibracija sata nije automatski potvrđena."
     }
 
@@ -1281,7 +1284,7 @@ class MainActivity : Activity() {
         comparisonChart.render(days.reversed().map { day ->
             val r = day.trend
             AnalyticsRowsView.Row(day.date.format(format), r.eventsPerHour,
-                r.eventsPerHour?.let { NightReport.decimal(it) + " događaja/h  •  " +
+                r.eventsPerHour?.let { NightReport.decimal(it) + " hrkaja na sat  •  " +
                     NightReport.decimal(r.hours) + " h analize" } ?: "Nema uporedivog merenja")
         })
         for ((id, period) in listOf(R.id.trend7 to 7, R.id.trend30 to 30)) {
@@ -1298,10 +1301,10 @@ class MainActivity : Activity() {
         val previous = HistoryTrends.summarize(nights, previousFrom, from - 1, sensitivity)
         val rate = summary.eventsPerHour
         val prior = previous.eventsPerHour
-        val delta = if (rate != null && prior != null) NightReport.decimal(rate - prior) + " događaja/h u odnosu na prethodni period"
+        val delta = if (rate != null && prior != null) NightReport.decimal(rate - prior) + " hrkaja na sat u odnosu na prethodni period"
             else "Nema dovoljnog poređenja sa prethodnim periodom."
         comparisonDetails.text = "$trendDays dana · " +
-            (rate?.let { NightReport.decimal(it) + " događaja/h" } ?: "nema podataka") +
+            (rate?.let { NightReport.decimal(it) + " hrkaja na sat" } ?: "nema podataka") +
             "\n${summary.sessions} sesija · ${NightReport.decimal(summary.hours)} h analize\n$delta\n" +
             "Ista podešena osetljivost; ≥30 min i ≥80% pokrivenosti po sesiji. " +
             "Adaptivna detekcija može menjati rezultate. Nije medicinsko merenje."
@@ -1445,7 +1448,7 @@ class MainActivity : Activity() {
                 count++
             }
             return if (hours <= 0.0) "Nema uporedivih podataka" else
-                String.format(Locale.ROOT, "%.1f hrkaja/h · %.1f serija alarma/h (%d sesija, %.1f h analize)",
+                String.format(Locale.ROOT, "%.1f hrkaja na sat · %.1f vibracija na sat (%d sesija, %.1f h analize)",
                     events / hours, alarms / hours, count, hours)
         }
         val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
@@ -2462,8 +2465,8 @@ class MainActivity : Activity() {
         paint(R.id.sensNormal, sensitivity == Sensitivity.NORMAL)
         paint(R.id.sensHigh, sensitivity == Sensitivity.HIGH)
         findViewById<TextView>(R.id.sensitivityHint).text = when (sensitivity) {
-            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih buđenja, ali može da propusti tiše hrkanje."
-            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih buđenja."
+            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih vibracija, ali može da propusti tiše hrkanje."
+            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih vibracija."
             Sensitivity.HIGH -> "Hvata i tiše hrkanje. Najmanje propušta, ali češće reaguje na ventilator, TV ili govor."
         }
         val mode = settings.alertMode
@@ -2472,10 +2475,10 @@ class MainActivity : Activity() {
         paint(R.id.alarmNormal, mode == AlertMode.NORMAL)
         paint(R.id.alarmStrong, mode == AlertMode.STRONG)
         findViewById<TextView>(R.id.alarmHint).text = when (mode) {
-            AlertMode.GENTLE -> "Jedno obaveštenje na satu."
-            AlertMode.NORMAL -> "Dva obaveštenja u razmaku od ${plan.intervalSeconds} s."
-            AlertMode.STRONG -> "Tri obaveštenja u razmaku od ${plan.intervalSeconds} s."
-        } + " Sledeće buđenje najranije posle ${plan.cooldownSeconds} s."
+            AlertMode.GENTLE -> "Jedna vibracija na satu za svako hrkanje."
+            AlertMode.NORMAL -> "Dve vibracije u razmaku od ${plan.intervalSeconds} s."
+            AlertMode.STRONG -> "Tri vibracije u razmaku od ${plan.intervalSeconds} s."
+        } + " Sledeća vibracija najranije posle ${plan.cooldownSeconds} s."
     }
 
     private fun refreshReadiness() {
@@ -2617,7 +2620,7 @@ class MainActivity : Activity() {
         fun mark(ok: Boolean) = if (ok) "✓" else "○"
         val completed = listOf(mic, alarm, battery).count { it }
         heading("Spremni za mirnu noć?", 24f, true)
-        heading("Podesite mikrofon, alarm i rad u pozadini za noćno praćenje.", 15f)
+        heading("Podesi mikrofon, obaveštenja i rad u pozadini.", 15f)
         heading("Napredak podešavanja · $completed od 3", 14f, true)
         content.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 3

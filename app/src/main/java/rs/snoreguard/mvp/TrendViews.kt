@@ -174,7 +174,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
     fun show(value: TrendCharts.WatchSummary, nightCount: Int) {
         if (value == summary && nightCount == nights) return
         summary = value; nights = nightCount
-        contentDescription = "Za $nightCount noći: ${value.episodes} epizoda hrkanja, ${value.series} serija vibracija, " +
+        contentDescription = "Za $nightCount noći: ${value.episodes} hrkaja, ${value.series} vibracija, " +
             "smirilo se ${value.settled} od ${value.assessed}, bez povratka 10 minuta ${value.noReturn10m}"
         invalidate()
     }
@@ -184,7 +184,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
         val s = summary ?: return empty(canvas, "Još nema vibracija za ocenu.")
         if (s.series == 0) return empty(canvas, "U ovom periodu nije bilo vibracija.")
         val tiles = listOf((s.settledPercent?.let { "$it%" } ?: "—") to "vibracija pomoglo",
-            "${s.noReturn10m}" to "bez povratka 10 min", "${s.series}" to "serija vibracija")
+            "${s.noReturn10m}" to "bez povratka 10 min", "${s.series}" to "vibracija")
         val tileW = (width - 2 * 10 * d) / 3f
         tiles.forEachIndexed { i, (value, label) ->
             val x = i * (tileW + 10 * d)
@@ -192,7 +192,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
             text(12f, secondary); canvas.drawText(label, x, 26 * sp + 8 * d + 12 * sp, paint)
         }
         val max = maxOf(s.episodes, s.series, 1).toFloat()
-        val steps = listOf(Triple("Epizode hrkanja", s.episodes, level(1)), Triple("Serije vibracija", s.series, level(2)),
+        val steps = listOf(Triple("Hrkaji", s.episodes, level(1)), Triple("Vibracije", s.series, level(2)),
             Triple("Smirilo se posle vibracije", s.settled, c(R.color.chart_ok)), Triple("Bez povratka 10 min", s.noReturn10m, level(3)))
         var y = 56 * sp + 20 * d
         steps.forEach { (label, value, color) ->
