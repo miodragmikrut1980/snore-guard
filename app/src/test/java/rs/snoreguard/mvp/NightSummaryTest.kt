@@ -80,4 +80,12 @@ class NightSummaryTest {
         assertEquals(listOf("14 min" to "hrkanja · 3%", "0" to "vibracija", "—" to "pomoglo"),
             NightSummary.scoreStats(14 * 60 + 29, 3.2, 0, 0, 0))
     }
+
+    @Test fun doctorOverviewRowIsReadableWithoutTechnicalTerms() {
+        assertEquals(listOf("6 h 55 min", "12 · malo", "14 min (3%)", "6", "5 od 6", "Alkohol, Umor"),
+            NightSummary.overviewCells(monitoredSeconds = 6 * 3600 + 55 * 60, score = 12, snoreSeconds = 14 * 60,
+                positivePercent = 3.2, alertSeries = 6, settled = 5, assessed = 6, factors = listOf("Alkohol", "Umor")))
+        assertEquals(listOf("20 min", "—", "0 s", "0", "—", "—"),
+            NightSummary.overviewCells(20 * 60, null, 0, null, 0, 0, 0, emptyList()))
+    }
 }

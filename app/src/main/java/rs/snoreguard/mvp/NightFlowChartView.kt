@@ -27,6 +27,25 @@ class NightFlowChartView @JvmOverloads constructor(context: Context, attrs: Attr
     private val legend = listOf(
         R.color.chart_band1 to "Ponekad", R.color.chart_band2 to "Često", R.color.chart_band3 to "Skoro stalno")
 
+    /** Called with the start and end time of the tapped 10-minute slot. */
+    var onSlotTap: ((Long, Long) -> Unit)? = null
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        val tap = onSlotTap ?: return super.onTouchEvent(event)
+        if (levels.isEmpty() || end <= start) return super.onTouchEvent(event)
+        if (event.action == android.view.MotionEvent.ACTION_DOWN) return true
+        if (event.action != android.view.MotionEvent.ACTION_UP) return super.onTouchEvent(event)
+        val left = paddingLeft.toFloat(); val right = (width - paddingRight).toFloat()
+        if (right <= left) return true
+        val index = (((event.x - left) / (right - left)) * levels.size).toInt().coerceIn(0, levels.size - 1)
+        val slot = (end - start) / levels.size
+        tap(start + slot * index, start + slot * (index + 1))
+        performClick()
+        return true
+    }
+
+    override fun performClick(): Boolean { super.performClick(); return true }
+
     fun show(bucketCounts: List<Int>, alarmMarkers: List<NightCharts.Marker>, from: Long, to: Long) {
         val newLevels = bucketCounts.map { NightCharts.level(it) }
         if (newLevels == levels && alarmMarkers == markers && from == start && to == end) return
