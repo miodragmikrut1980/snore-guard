@@ -775,21 +775,18 @@ class MainActivity : Activity() {
                 it.optString("sensitivity") == item.optString("sensitivity") }
             .sortedByDescending { it.optLong("start") }.take(7).mapNotNull { nightScore(it) }
         val average = if (previous.size >= 3) kotlin.math.round(previous.average()).toInt() else null
-        val caption = when {
-            score == null -> "Noć kraća od 30 min ili slabo pokrivena"
-            average == null -> "Poređenje sa prosekom posle 3 noći"
-            score < average -> "${average - score} bolje od proseka 7 noći ($average)"
-            score > average -> "${score - average} lošije od proseka 7 noći ($average)"
-            else -> "Isto kao prosek 7 noći ($average)"
-        }
         val response = AlertResponseRecord.read(item)
-        val minutes = (end - start).coerceAtLeast(0L) / 60_000L
-        val snoreMinutes = metrics?.let { kotlin.math.round(it.positivePercent / 100.0 * it.analysedHours * 60.0).toLong() }
-        findViewById<NightScoreView>(scoreId).show(score, caption, listOf(
-            (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
-            "${minutes / 60} h ${minutes % 60} min" to "praćenja",
-            (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
-        if (cardId == R.id.lastNightCard) return
+        // One estimate everywhere: snoring frames × window step, as in the live counters.
+        val snoreSeconds = item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 1_000L
+        val sentences = NightSummary.sentences(snoreSeconds, (end - start).coerceAtLeast(0L) / 1_000L,
+            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0, score, average).joinToString("\n")
+        if (cardId == R.id.lastNightCard) {
+            findViewById<TextView>(R.id.lastNightHeadline).text = NightSummary.headline(score)
+            findViewById<TextView>(R.id.lastNightText).text = sentences
+            return
+        }
+        findViewById<NightScoreView>(scoreId).show(score, "", emptyList())
+        findViewById<TextView>(R.id.selectedNightText).text = sentences
         val offsets = if (item.has("eventOffsetsV1"))
             SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
         val notifications = if (item.has("notificationOffsetsV1"))
@@ -1038,7 +1035,9 @@ class MainActivity : Activity() {
         val advanced = settings.advancedMode
         val running = MonitorService.isActive
         fun show(visible: Boolean) = if (visible) android.view.View.VISIBLE else android.view.View.GONE
-        listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
+        // Live numbers exist only while monitoring; last night is summarised in the "Sinoć" card.
+        findViewById<android.view.View>(R.id.liveCard).visibility = show(running)
+        listOf(R.id.statusLabel, R.id.globalStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,

@@ -78,7 +78,10 @@
             android:layout_marginTop="14dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Sinoć" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.NightScoreView android:id="@+id/nightScore" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
+            <TextView android:id="@+id/lastNightHeadline" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:fontFamily="@font/nunito_extrabold" android:textSize="24sp" android:textColor="@color/primary" />
+            <TextView android:id="@+id/lastNightText" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:lineSpacingExtra="4dp" android:textSize="16sp" android:textColor="@color/text_primary" />
             <Button android:id="@+id/openLastNightButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false"
                 android:textSize="15sp" android:text="Ceo izveštaj  ›" />
@@ -120,6 +123,8 @@
             <LinearLayout android:id="@+id/selectedNightCard" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
                 <rs.snoreguard.mvp.NightScoreView android:id="@+id/selectedNightScore" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:id="@+id/selectedNightText" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:lineSpacingExtra="4dp" android:textSize="16sp" android:textColor="@color/text_primary" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
                     android:text="Tok noći" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"

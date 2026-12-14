@@ -1,3 +1,10 @@
+## v1.0.0-rc.30 — Last night in plain words
+
+- "Sinoć" on the Noć screen is a headline and two or three sentences ("Hrkanje: oko 14 s tokom 6 h 55 min praćenja.", "Sat je zavibrirao 6 puta. Posle 5 od 5 vibracija hrkanje je prestalo.") instead of a gauge and truncated numbers.
+- The night report uses the same sentences under the score; the cryptic "1 bolje od proseka 7 noći (1)" is gone.
+- One snoring estimate everywhere (the old card said 14 s while the score card said 0 min).
+- The technical live card shows only while monitoring runs, also in advanced mode.
+
 ## v1.0.0-rc.29 — Simpler screens
 
 - Noć shows only what matters before sleep: readiness, the start button and last night's score with a link to the full report.

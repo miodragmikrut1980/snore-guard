@@ -25,7 +25,7 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         if (value == score && caption == subtitle && numbers == stats) return
         score = value; subtitle = caption; stats = numbers.take(3)
         contentDescription = buildString {
-            append(if (value == null) "Skor hrkanja nije dostupan. " else "Skor hrkanja $value od 100, manje je bolje. ${headline(value)}. ")
+            append(if (value == null) "Skor hrkanja nije dostupan. " else "Skor hrkanja $value od 100, manje je bolje. ${NightSummary.headline(value)}. ")
             append(caption).append(". ")
             stats.forEach { append(it.first).append(' ').append(it.second).append(". ") }
         }
@@ -101,7 +101,7 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         text.color = primary
         text.typeface = Fonts.extraBold(context)
         text.textSize = 20 * sp
-        canvas.drawText(score?.let { headline(it) } ?: "Nema skora", cx, labelY, text)
+        canvas.drawText(score?.let { NightSummary.headline(it) } ?: "Nema skora", cx, labelY, text)
         text.typeface = Fonts.regular(context)
         text.textSize = 14 * sp
         text.color = secondary
@@ -125,12 +125,6 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
             text.color = secondary
             canvas.drawText(ellipsize(label, col - 8 * d), x, lineY + 16 * d + 34 * sp, text)
         }
-    }
-
-    private fun headline(value: Int): String = when (NightCharts.band(value)) {
-        NightCharts.Band.LOW -> if (value <= 5) "Skoro bez hrkanja" else "Malo hrkanja"
-        NightCharts.Band.MEDIUM -> "Umereno hrkanje"
-        NightCharts.Band.HIGH -> "Mnogo hrkanja"
     }
 
     private fun ellipsize(value: String, max: Float): String {
