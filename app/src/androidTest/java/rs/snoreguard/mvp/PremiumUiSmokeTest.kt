@@ -26,6 +26,9 @@ class PremiumUiSmokeTest {
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageSetup).visibility)
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
                 assertTrue(activity.findViewById<Button>(R.id.tabMonitor).isSelected)
+                // Opening Priprema runs the readiness check without an extra tap.
+                assertNotEquals("Proveri dozvole i režim štednje baterije pre spavanja.",
+                    activity.findViewById<android.widget.TextView>(R.id.readinessStatus).text.toString())
             }
             scenario.recreate()
             scenario.onActivity { activity ->
@@ -38,12 +41,15 @@ class PremiumUiSmokeTest {
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsPanel).visibility)
                 assertEquals("Nema završene noći",activity.findViewById<android.widget.TextView>(R.id.nightTitle).text.toString())
+                // Without a night there is nothing to unfold or play.
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsToggle).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsPanel).visibility)
                 // Advanced mode on and off again must leave the extra trend charts hidden.
                 activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
                 activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
                 activity.findViewById<Button>(R.id.reportTrendsTab).performClick()
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
-                assertEquals(View.GONE,activity.findViewById<View>(R.id.weekdayTitle).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.weekdayCard).visibility)
             }
             scenario.recreate()
             scenario.onActivity { activity ->
