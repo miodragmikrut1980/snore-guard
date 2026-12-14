@@ -373,6 +373,7 @@ class MainActivity : Activity() {
         }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
         findViewById<Button>(R.id.scoreHelpButton).setOnClickListener { showScoreHelp() }
+        findViewById<NightFlowChartView>(R.id.selectedNightFlow).onSlotTap = { from, to -> playClipNear(from, to) }
         reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
         findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }
         findViewById<Button>(R.id.reportTrendsTab).setOnClickListener { showReportSegment(1) }
@@ -516,6 +517,19 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Otkaži", null)
             .show()
+    }
+
+    /** Plays the recording closest to the tapped part of the night, so the chart can be checked by ear. */
+    private fun playClipNear(from: Long, to: Long) {
+        val margin = 5 * 60_000L
+        val middle = (from + to) / 2
+        val clip = clipStore.list().filter { it.recordedAt in (from - margin)..(to + margin) }
+            .minByOrNull { kotlin.math.abs(it.recordedAt - middle) }
+        if (clip == null) {
+            toast(if (settings.saveSnoreClips) "Nema snimka iz tog dela noći." else "Snimanje zvuka je isključeno u Podešavanjima.")
+            return
+        }
+        playClip(clip)
     }
 
     private fun showScoreHelp() {
@@ -799,6 +813,9 @@ class MainActivity : Activity() {
         if (cardId == R.id.lastNightCard) {
             findViewById<TextView>(R.id.lastNightHeadline).text = NightSummary.headline(score)
             findViewById<TextView>(R.id.lastNightText).text = sentences
+            val taggable = !item.optBoolean("isTest")
+            findViewById<android.view.View>(R.id.lastNightFactorsTitle).visibility = if (taggable) android.view.View.VISIBLE else android.view.View.GONE
+            if (taggable) renderFactorChips(R.id.lastNightFactors, item)
             return
         }
         findViewById<NightScoreView>(scoreId).show(score, "", NightSummary.scoreStats(snoreSeconds, metrics?.positivePercent,
@@ -1062,7 +1079,7 @@ class MainActivity : Activity() {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
-            R.id.statsDashboard, R.id.reliabilityPanel, R.id.comparisonDetails,
+            R.id.statsDashboard, R.id.reliabilityPanel, R.id.hourlyPanel, R.id.comparisonDetails,
             R.id.weekdayCard, R.id.heatmapCard, R.id.historyToggle,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
             R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
@@ -1107,8 +1124,11 @@ class MainActivity : Activity() {
         val deliveryDetails = reliability?.let {
             "\nBlokirana: ${it.optInt("blocked")} · Greške slanja: ${it.optInt("sendErrors")}"
         } ?: "\nDetalji slanja nisu dostupni."
-        alertStats.text = "Vibracije poslate na sat: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
+        val failed = reliability?.let { it.optInt("blocked") + it.optInt("sendErrors") } ?: 0
+        alertStats.text = if (settings.advancedMode) "Vibracije poslate na sat: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
             deliveryDetails + "\nVibracija sata nije automatski potvrđena."
+        else "Vibracije: ${item.optInt("alerts")}" +
+            if (failed > 0) "\n⚠ $failed ${if (failed == 1) "vibracija nije poslata" else "vibracija nije poslato"}. Proveri obaveštenja u Pripremi." else ""
     }
 
     private fun showDiagnostics(item: JSONObject?, active: Boolean) {
@@ -1183,6 +1203,7 @@ class MainActivity : Activity() {
                 setTextColor(getColor(R.color.text_primary))
                 timelineParent.addView(this, timelineParent.indexOfChild(responseChart) + 1)
             }
+        gapView.visibility = if (settings.advancedMode) android.view.View.VISIBLE else android.view.View.GONE
         val offsets = latest?.takeIf { it.has("eventOffsetsV1") }?.let {
             SleepTimeline.parse(it.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT)
         }

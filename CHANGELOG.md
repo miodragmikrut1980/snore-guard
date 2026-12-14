@@ -1,3 +1,11 @@
+## v1.0.0-rc.33 — Night details you can act on
+
+- Tap a 10-minute bar in "Tok noći" to hear the recording closest to it (when recordings are on), so the chart can be checked by ear.
+- "Šta je bilo drugačije te noći?" sits right under the night sentences, and the "Sinoć" card on Noć has "Označi sinoćnu noć" chips, so factor comparison gets enough tagged nights.
+- Simple mode keeps four blocks in "Detalji noći"; hourly snoring and acoustic gaps move to advanced mode.
+- While monitoring, simple mode shows "Vibracije: N" and a warning only if a vibration could not be sent; delivery counters are advanced-only.
+- Footer: "SnoreGuard prati hrkanje radi udobnosti sna. Nije medicinski uređaj."
+
 ## v1.0.0-rc.32 — The night report answers three questions
 
 - Three short numbers under the score: snoring time with its share of the night (3% × 4 = score 12), vibrations sent, and how many helped.
