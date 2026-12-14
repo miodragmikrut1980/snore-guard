@@ -13,7 +13,7 @@ class NightSummaryTest {
     }
 
     @Test fun headlineFollowsScoreBands() {
-        assertEquals("Skoro bez hrkanja", NightSummary.headline(0))
+        assertEquals("Skoro bez hrkanja — odlična noć", NightSummary.headline(0))
         assertEquals("Malo hrkanja", NightSummary.headline(10))
         assertEquals("Umereno hrkanje", NightSummary.headline(40))
         assertEquals("Mnogo hrkanja", NightSummary.headline(80))
@@ -51,5 +51,33 @@ class NightSummaryTest {
         assertEquals("Skor nije izračunat: analizirano je samo 52% noći. Mikrofon je možda bio zauzet ili je praćenje prekinuto.",
             NightSummary.missingScore(7 * 3600, 0.52))
         assertEquals("Skor nije dostupan za ovu noć.", NightSummary.missingScore(7 * 3600, null))
+    }
+
+    @Test fun vibrationCardShowsHowOftenItHelped() {
+        val card = NightSummary.vibrationCard(settled = 5, assessed = 6, quietSeconds = listOf(8, 12, 30, 10, 15))!!
+        assertEquals("Vibracija je pomogla 5 od 6 puta", card.title)
+        assertEquals("●●●●●○", card.dots)
+        assertEquals("Hrkanje je obično prestalo za 12 s.", card.detail)
+        assertEquals(null, NightSummary.vibrationCard(0, 0, emptyList()))
+        assertEquals("Vibracija je pomogla 1 od 1 put", NightSummary.vibrationCard(1, 1, emptyList())!!.title)
+        assertEquals("", NightSummary.vibrationCard(1, 1, emptyList())!!.detail)
+    }
+
+    @Test fun manyVibrationsKeepTheDotsShort() {
+        assertEquals("●●●●●●●●○○ +2", NightSummary.vibrationCard(9, 12, emptyList())!!.dots)
+    }
+
+    @Test fun quietGapsHaveNoHourlyRate() {
+        assertEquals("Nije bilo tihih razmaka od 10 s i duže posle hrkanja.", NightSummary.quietGaps(0, null))
+        assertEquals("7 tihih razmaka · najduži 24 s", NightSummary.quietGaps(7, 24))
+        assertEquals("1 tihi razmak · najduži 12 s", NightSummary.quietGaps(1, 12))
+        assertEquals("3 tiha razmaka · najduži 15 s", NightSummary.quietGaps(3, 15))
+    }
+
+    @Test fun scoreStatsAreShortAndCheckable() {
+        assertEquals(listOf("14 s" to "hrkanja · 0%", "6" to "vibracija", "5 od 6" to "pomoglo"),
+            NightSummary.scoreStats(snoreSeconds = 14, positivePercent = 0.3, alertSeries = 6, settled = 5, assessed = 6))
+        assertEquals(listOf("14 min" to "hrkanja · 3%", "0" to "vibracija", "—" to "pomoglo"),
+            NightSummary.scoreStats(14 * 60 + 29, 3.2, 0, 0, 0))
     }
 }
