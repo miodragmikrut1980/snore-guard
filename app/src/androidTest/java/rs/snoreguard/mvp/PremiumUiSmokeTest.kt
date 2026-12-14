@@ -33,15 +33,22 @@ class PremiumUiSmokeTest {
                 activity.findViewById<Button>(R.id.setupBackButton).performClick()
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
                 activity.findViewById<Button>(R.id.tabStats).performClick()
-                // Simple mode (default) shows trends directly; the toggle exists only in Advanced mode.
-                if (activity.findViewById<View>(R.id.trendsPanel).visibility != View.VISIBLE)
-                    activity.findViewById<Button>(R.id.trendsToggle).performClick()
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.trendsPanel).visibility)
+                // Reports open on one night; details stay folded until asked for.
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportNightSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsPanel).visibility)
+                assertEquals("Nema završene noći",activity.findViewById<android.widget.TextView>(R.id.nightTitle).text.toString())
+                // Advanced mode on and off again must leave the extra trend charts hidden.
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
+                activity.findViewById<Button>(R.id.reportTrendsTab).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.weekdayTitle).visibility)
             }
             scenario.recreate()
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageStats).visibility)
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.trendsPanel).visibility)
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
                 activity.findViewById<Button>(R.id.tabClips).performClick()
                 assertEquals(5,activity.findViewById<Spinner>(R.id.clipFilter).count)
                 activity.findViewById<Button>(R.id.tabMonitor).performClick()
