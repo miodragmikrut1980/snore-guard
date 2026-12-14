@@ -1,3 +1,10 @@
+## v1.0.0-rc.29 — Simpler screens
+
+- Noć shows only what matters before sleep: readiness, the start button and last night's score with a link to the full report.
+- Priprema (tap the readiness row) holds the setup guide, the pre-sleep check, watch and microphone tests, and diagnostics in advanced mode.
+- Izveštaji switch between one night (score, night flow, recordings, doctor PDF, and one "Detalji noći" section) and trends (four charts; the rest in advanced mode).
+- Podešavanja are ordered by importance: schedule, watch and alarm, sensitivity, recording, appearance, backup, advanced mode last.
+
 ## v1.0.0-rc.28 — Clearer score, cleaner buttons
 
 - The half ring now says what it is: "Skor hrkanja", the number, "od 100 · manje je bolje", ends labelled "tiho" and "glasno", and a correct headline ("Skoro bez hrkanja", "Malo hrkanja", "Umereno hrkanje", "Mnogo hrkanja").
