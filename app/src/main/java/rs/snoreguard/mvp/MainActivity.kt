@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private var clipFilter = "all"
     private var cachedHistoryRaw: String? = null
     private var cachedHistoryRows: List<JSONObject> = emptyList()
-    private val tabScroll = IntArray(4)
+    private val tabScroll = IntArray(AppNavigation.PAGE_COUNT)
     private var navigationReady = false
     private var scrollGeneration = 0
     private var audioAnalysisBusy = false
@@ -114,9 +114,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, 3) ?: 0
+        currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, AppNavigation.PAGE_COUNT - 1) ?: 0
         clipFilter = savedInstanceState?.getString("clipFilter") ?: "all"
-        savedInstanceState?.getIntArray("tabScroll")?.takeIf { it.size == 4 }?.copyInto(tabScroll)
+        savedInstanceState?.getIntArray("tabScroll")?.takeIf { it.size == AppNavigation.PAGE_COUNT }?.copyInto(tabScroll)
         selectedNightStart = savedInstanceState?.getLong("selectedStart", 0)?.takeIf { it > 0 }
         selectedNightEnd = savedInstanceState?.getLong("selectedEnd", 0)?.takeIf { it > 0 }
         val root = findViewById<android.view.View>(R.id.appRoot)
@@ -467,25 +467,28 @@ class MainActivity : Activity() {
     }
 
     // Below Android 13 the back key still arrives here.
-    @Deprecated("Activity back handling; clips return to Reports first")
+    @Deprecated("Activity back handling; subpages return to their parent first")
     override fun onBackPressed() {
-        if (currentTab == 2) selectTab(1) else @Suppress("DEPRECATION") super.onBackPressed()
+        AppNavigation.backTarget(currentTab)?.let { selectTab(it) } ?: @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    // Android 13+ (and always on 16 with targetSdk 36): claim back only while recordings are open,
+    // Android 13+ (and always on 16 with targetSdk 36): claim back only while a subpage is open,
     // so the system back gesture still leaves the app from the main tabs.
-    private var clipsBackCallback: android.window.OnBackInvokedCallback? = null
+    private var subpageBackCallback: android.window.OnBackInvokedCallback? = null
 
-    private fun updateClipsBackCallback() {
+    private fun updateSubpageBackCallback() {
         if (Build.VERSION.SDK_INT < 33) return
         val dispatcher = onBackInvokedDispatcher
-        if (currentTab == 2 && clipsBackCallback == null) {
-            clipsBackCallback = android.window.OnBackInvokedCallback { selectTab(1) }.also {
+        val onSubpage = AppNavigation.backTarget(currentTab) != null
+        if (onSubpage && subpageBackCallback == null) {
+            subpageBackCallback = android.window.OnBackInvokedCallback {
+                AppNavigation.backTarget(currentTab)?.let { selectTab(it) }
+            }.also {
                 dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
             }
-        } else if (currentTab != 2) {
-            clipsBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
-            clipsBackCallback = null
+        } else if (!onSubpage) {
+            subpageBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
+            subpageBackCallback = null
         }
     }
 
@@ -524,15 +527,15 @@ class MainActivity : Activity() {
         if (index != 1) clearSleep()
         currentTab = index
         navigationReady = true
-        updateClipsBackCallback()
-        val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings)
+        updateSubpageBackCallback()
+        val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings, R.id.pageSetup)
         val tabs = listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings)
         pages.forEachIndexed { i, id -> findViewById<android.view.View>(id).visibility =
             if (i == index) android.view.View.VISIBLE else android.view.View.GONE }
         tabs.forEachIndexed { i, id ->
             findViewById<Button>(id).apply {
-                // Clips live under Reports: the Reports tab stays highlighted while they are open.
-                val on = i == index || (index == 2 && i == 1)
+                // Subpages keep their parent tab highlighted.
+                val on = i == AppNavigation.highlightedTab(index)
                 isSelected = on
                 setBackgroundResource(if (on) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
                 val tint=getColor(if (on) R.color.primary else R.color.nav_unselected)

@@ -418,6 +418,9 @@
         </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+    <!-- Priprema: subpage of Noć (filled in Task 2). -->
+    <LinearLayout android:id="@+id/pageSetup" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone" />
     <LinearLayout android:id="@+id/pageSettings" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingBottom="24dp" android:visibility="gone">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
