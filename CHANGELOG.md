@@ -1,3 +1,8 @@
+## v1.0.0-rc.28 — Clearer score, cleaner buttons
+
+- The half ring now says what it is: "Skor hrkanja", the number, "od 100 · manje je bolje", ends labelled "tiho" and "glasno", and a correct headline ("Skoro bez hrkanja", "Malo hrkanja", "Umereno hrkanje", "Mnogo hrkanja").
+- Buttons are flat: the default Material press shadow drew a hard, clipped edge under the rounded shapes. The bottom-navigation highlight is an inset pill that no longer touches the bar edge.
+
 ## v1.0.0-rc.27 — Any watch, not only Huawei GT 2
 
 - New "Sat" choice in Settings and in the setup guide: Huawei/Honor, Samsung Galaxy Watch, Wear OS, Amazfit, Xiaomi/Redmi, Garmin, or another watch. Guidance, the companion-app shortcut and readiness checks follow the chosen watch.
