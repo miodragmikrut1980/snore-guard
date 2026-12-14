@@ -11,14 +11,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SnoreGuard-build-172-debug-apk
-          run-id: 49258270969
+          name: SnoreGuard-build-176-debug-apk
+          run-id: 49261647996
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk
       - uses: actions/download-artifact@v4
         with:
           name: SnoreGuard-rc3-ui-screenshots
-          run-id: 49258276357
+          run-id: 49261652531
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: shots
       - name: Push to apk-files branch
