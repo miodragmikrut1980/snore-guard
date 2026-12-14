@@ -57,6 +57,18 @@ class PremiumUiSmokeTest {
         }
     }
 
+    @Test fun settingsPutWatchBeforeSensitivityAndRecording() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity -> activity.findViewById<Button>(R.id.tabSettings).performClick() }
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                fun y(id: Int): Int { val p = IntArray(2); activity.findViewById<View>(id).getLocationInWindow(p); return p[1] }
+                assertTrue(y(R.id.watchChoiceButton) < y(R.id.sensitivitySegments))
+                assertTrue(y(R.id.sensitivitySegments) < y(R.id.saveClipsSwitch))
+            }
+        }
+    }
+
     @Test fun navigationAndScreenshotEvidence() {
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val settings=Settings(ApplicationProvider.getApplicationContext<android.content.Context>())
