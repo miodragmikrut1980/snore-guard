@@ -25,7 +25,7 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         if (value == score && caption == subtitle && numbers == stats) return
         score = value; subtitle = caption; stats = numbers.take(3)
         contentDescription = buildString {
-            append(if (value == null) "Skor hrkanja nije dostupan. " else "Skor hrkanja $value od 100, manje je bolje. ${headline(value)}. ")
+            append(if (value == null) "Skor hrkanja nije dostupan. " else "Skor hrkanja $value od 100, manje je bolje. ${NightSummary.headline(value)}. ")
             append(caption).append(". ")
             stats.forEach { append(it.first).append(' ').append(it.second).append(". ") }
         }
@@ -53,7 +53,9 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         fill.style = Paint.Style.STROKE
         fill.strokeWidth = stroke
         fill.strokeCap = Paint.Cap.BUTT
-        fill.color = context.getColor(R.color.chart_band0)
+        // A quiet night reads as success: a calm green ring instead of an almost empty one.
+        val quiet = score?.let { it <= 5 } == true
+        fill.color = if (quiet) (context.getColor(R.color.chart_ok) and 0x00FFFFFF) or 0x40000000 else context.getColor(R.color.chart_band0)
         canvas.drawArc(oval, 180f, 180f, false, fill)
         score?.let { value ->
             val cuts = floatArrayOf(0f, 25f, 60f, 100f)
@@ -73,7 +75,7 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
             fill.style = Paint.Style.FILL
             fill.color = context.getColor(R.color.card)
             canvas.drawCircle(px, py, stroke / 2 + 2 * d, fill)
-            fill.color = context.getColor(R.color.primary)
+            fill.color = context.getColor(if (quiet) R.color.chart_ok else R.color.primary)
             canvas.drawCircle(px, py, stroke / 2 - 3 * d, fill)
         }
         fill.style = Paint.Style.FILL
@@ -94,14 +96,14 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         text.typeface = Fonts.semibold(context)
         text.color = secondary
         canvas.drawText("od 100 · manje je bolje", cx, gaugeBottom + 10 * d, text)
-        canvas.drawText("tiho", cx - radius, gaugeBottom + stroke / 2 + 14 * sp, text)
-        canvas.drawText("glasno", cx + radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+        canvas.drawText("malo", cx - radius, gaugeBottom + stroke / 2 + 14 * sp, text)
+        canvas.drawText("mnogo", cx + radius, gaugeBottom + stroke / 2 + 14 * sp, text)
 
         val labelY = gaugeBottom + stroke / 2 + 12 * d + 20 * sp
         text.color = primary
         text.typeface = Fonts.extraBold(context)
         text.textSize = 20 * sp
-        canvas.drawText(score?.let { headline(it) } ?: "Nema skora", cx, labelY, text)
+        canvas.drawText(score?.let { NightSummary.headline(it) } ?: "Nema skora", cx, labelY, text)
         text.typeface = Fonts.regular(context)
         text.textSize = 14 * sp
         text.color = secondary
@@ -125,12 +127,6 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
             text.color = secondary
             canvas.drawText(ellipsize(label, col - 8 * d), x, lineY + 16 * d + 34 * sp, text)
         }
-    }
-
-    private fun headline(value: Int): String = when (NightCharts.band(value)) {
-        NightCharts.Band.LOW -> if (value <= 5) "Skoro bez hrkanja" else "Malo hrkanja"
-        NightCharts.Band.MEDIUM -> "Umereno hrkanje"
-        NightCharts.Band.HIGH -> "Mnogo hrkanja"
     }
 
     private fun ellipsize(value: String, max: Float): String {

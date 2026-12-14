@@ -174,7 +174,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
     fun show(value: TrendCharts.WatchSummary, nightCount: Int) {
         if (value == summary && nightCount == nights) return
         summary = value; nights = nightCount
-        contentDescription = "Za $nightCount noći: ${value.episodes} epizoda hrkanja, ${value.series} serija vibracija, " +
+        contentDescription = "Za $nightCount noći: ${value.episodes} hrkaja, ${value.series} vibracija, " +
             "smirilo se ${value.settled} od ${value.assessed}, bez povratka 10 minuta ${value.noReturn10m}"
         invalidate()
     }
@@ -184,7 +184,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
         val s = summary ?: return empty(canvas, "Još nema vibracija za ocenu.")
         if (s.series == 0) return empty(canvas, "U ovom periodu nije bilo vibracija.")
         val tiles = listOf((s.settledPercent?.let { "$it%" } ?: "—") to "vibracija pomoglo",
-            "${s.noReturn10m}" to "bez povratka 10 min", "${s.series}" to "serija vibracija")
+            "${s.noReturn10m}" to "bez povratka 10 min", "${s.series}" to "vibracija")
         val tileW = (width - 2 * 10 * d) / 3f
         tiles.forEachIndexed { i, (value, label) ->
             val x = i * (tileW + 10 * d)
@@ -192,7 +192,7 @@ class WatchEffectView @JvmOverloads constructor(context: Context, attrs: Attribu
             text(12f, secondary); canvas.drawText(label, x, 26 * sp + 8 * d + 12 * sp, paint)
         }
         val max = maxOf(s.episodes, s.series, 1).toFloat()
-        val steps = listOf(Triple("Epizode hrkanja", s.episodes, level(1)), Triple("Serije vibracija", s.series, level(2)),
+        val steps = listOf(Triple("Hrkaji", s.episodes, level(1)), Triple("Vibracije", s.series, level(2)),
             Triple("Smirilo se posle vibracije", s.settled, c(R.color.chart_ok)), Triple("Bez povratka 10 min", s.noReturn10m, level(3)))
         var y = 56 * sp + 20 * d
         steps.forEach { (label, value, color) ->
@@ -257,8 +257,8 @@ class PauseStripView @JvmOverloads constructor(context: Context, attrs: Attribut
     fun show(value: List<Mark>, from: Long, to: Long) {
         if (value == marks && from == start && to == end) return
         marks = value; start = from; end = to
-        contentDescription = if (value.isEmpty()) "Nije bilo tihih pauza posle hrkanja" else
-            "${value.size} tihih pauza posle hrkanja, najduža ${value.maxOf { it.seconds }} sekundi"
+        contentDescription = if (value.isEmpty()) "Nije bilo tihih razmaka posle hrkanja" else
+            NightSummary.quietGaps(value.size, value.maxOf { it.seconds }) + " posle hrkanja"
         invalidate()
     }
     override fun onMeasure(w: Int, h: Int) = measured(w, h, 56 * d + 8 * d + 12 * sp)
@@ -294,7 +294,7 @@ class ReactionStripView @JvmOverloads constructor(context: Context, attrs: Attri
         settledSeconds = seconds; continued = continuedCount
         val median = TrendCharts.median(seconds)
         contentDescription = if (seconds.isEmpty() && continuedCount == 0) "Nema izmerenih reakcija na vibraciju" else
-            "Smirilo se ${seconds.size} puta, medijana ${median ?: "—"} sekundi; nastavilo se $continuedCount puta"
+            "Smirilo se ${seconds.size} puta, obično ${median ?: "—"} sekundi; nastavilo se $continuedCount puta"
         invalidate()
     }
     override fun onMeasure(w: Int, h: Int) = measured(w, h, 64 * d + 8 * d + 12 * sp)
@@ -314,7 +314,7 @@ class ReactionStripView @JvmOverloads constructor(context: Context, attrs: Attri
             paint.color = primary
             canvas.drawRect(x - 1 * d, 4 * d, x + 1 * d, bottom, paint)
             text(11f, primary, bold = true, align = if (x > plotR / 2) Paint.Align.RIGHT else Paint.Align.LEFT)
-            canvas.drawText("medijana $m s", if (x > plotR / 2) x - 6 * d else x + 6 * d, 12 * sp, paint)
+            canvas.drawText("obično $m s", if (x > plotR / 2) x - 6 * d else x + 6 * d, 12 * sp, paint)
         }
         settledSeconds.forEachIndexed { i, s ->
             val x = (plotR * s.coerceIn(0, 60) / 60f).coerceIn(6 * d, plotR - 6 * d)

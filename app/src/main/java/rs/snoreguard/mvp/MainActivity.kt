@@ -372,6 +372,7 @@ class MainActivity : Activity() {
             selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        findViewById<Button>(R.id.scoreHelpButton).setOnClickListener { showScoreHelp() }
         reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
         findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }
         findViewById<Button>(R.id.reportTrendsTab).setOnClickListener { showReportSegment(1) }
@@ -517,6 +518,18 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showScoreHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Šta znači skor hrkanja?")
+            .setMessage("Skor pokazuje koliki deo noći je SnoreGuard čuo hrkanje. 0 znači da hrkanja skoro nije bilo, " +
+                "a 100 da je hrkanje trajalo četvrtinu noći ili duže. Skor ne meri jačinu zvuka. Manje je bolje.\n\n" +
+                "0–5 skoro bez hrkanja · 6–25 malo · 26–60 umereno · 61–100 mnogo\n\n" +
+                "Noći se razlikuju (alkohol, prehlada, položaj). Prati prosek poslednjih 7 noći.\n\n" +
+                "SnoreGuard nije medicinski uređaj i ne postavlja dijagnozu. Ako se često budiš umoran ili te hrkanje brine, razgovaraj sa lekarom.")
+            .setPositiveButton("Razumem", null)
+            .show()
+    }
+
     /** Izveštaji: 0 = one night, 1 = trends across nights. */
     private var reportSegment = 0
 
@@ -608,9 +621,9 @@ class MainActivity : Activity() {
         val result = NightReport.metrics(item)
         return dateFormat.format(Date(start)) + " – " + dateFormat.format(Date(end)) +
             "\nPraćenje: " + NightReport.decimal((end - start).coerceAtLeast(0) / 3600000.0) + " h" +
-            "\nDetektovani događaji: " + item.optInt("episodes") +
+            "\nPrepoznati hrkaji: " + item.optInt("episodes") +
             "\n" + (result?.let { "Hrkanja po analiziranom satu: " + NightReport.decimal(it.eventsPerHour) } ?: "Stopa hrkanja nije dostupna") +
-            "\nSerije alarma: " + item.optInt("alerts") + " • obaveštenja: " +
+            "\nVibracije poslate na sat: " + item.optInt("alerts") + " • obaveštenja: " +
             (if (item.has("notifications")) item.optInt("notifications").toString() else "nepoznato") +
             "\n" + alarmPlanLabel(item) + "\n\n" + reliabilitySummary(item)
     }
@@ -667,7 +680,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
         renderNightNav(rows, item)
         // Noć shows only last night's score; the full report is in Izveštaji.
-        renderNightCard(R.id.lastNightCard, R.id.nightScore, 0, 0, latest, rows)
+        renderNightCard(R.id.lastNightCard, 0, 0, 0, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
         // Without a selected night there is nothing to unfold; never show an older night's details.
         val details = findViewById<android.view.View>(R.id.nightDetailsPanel)
@@ -775,21 +788,30 @@ class MainActivity : Activity() {
                 it.optString("sensitivity") == item.optString("sensitivity") }
             .sortedByDescending { it.optLong("start") }.take(7).mapNotNull { nightScore(it) }
         val average = if (previous.size >= 3) kotlin.math.round(previous.average()).toInt() else null
-        val caption = when {
-            score == null -> "Noć kraća od 30 min ili slabo pokrivena"
-            average == null -> "Poređenje sa prosekom posle 3 noći"
-            score < average -> "${average - score} bolje od proseka 7 noći ($average)"
-            score > average -> "${score - average} lošije od proseka 7 noći ($average)"
-            else -> "Isto kao prosek 7 noći ($average)"
-        }
         val response = AlertResponseRecord.read(item)
-        val minutes = (end - start).coerceAtLeast(0L) / 60_000L
-        val snoreMinutes = metrics?.let { kotlin.math.round(it.positivePercent / 100.0 * it.analysedHours * 60.0).toLong() }
-        findViewById<NightScoreView>(scoreId).show(score, caption, listOf(
-            (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
-            "${minutes / 60} h ${minutes % 60} min" to "praćenja",
-            (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
-        if (cardId == R.id.lastNightCard) return
+        // One estimate everywhere: snoring frames × window step, as in the live counters.
+        val snoreSeconds = item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 1_000L
+        val sentences = NightSummary.sentences(snoreSeconds, (end - start).coerceAtLeast(0L) / 1_000L,
+            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0, score, average,
+            settings.watchConfirmed(System.currentTimeMillis())).let { lines ->
+                if (score == null) listOf(NightSummary.missingScore((end - start).coerceAtLeast(0L) / 1_000L, metrics?.coverage)) + lines else lines
+            }.joinToString("\n")
+        if (cardId == R.id.lastNightCard) {
+            findViewById<TextView>(R.id.lastNightHeadline).text = NightSummary.headline(score)
+            findViewById<TextView>(R.id.lastNightText).text = sentences
+            return
+        }
+        findViewById<NightScoreView>(scoreId).show(score, "", NightSummary.scoreStats(snoreSeconds, metrics?.positivePercent,
+            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0))
+        val vibration = NightSummary.vibrationCard(response?.settled ?: 0, response?.assessed ?: 0,
+            response?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } })
+        findViewById<android.view.View>(R.id.vibrationCard).visibility = if (vibration == null) android.view.View.GONE else android.view.View.VISIBLE
+        vibration?.let {
+            findViewById<TextView>(R.id.vibrationTitle).text = it.title
+            findViewById<TextView>(R.id.vibrationDots).text = it.dots
+            findViewById<TextView>(R.id.vibrationDetail).apply { text = it.detail; visibility = if (it.detail.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE }
+        }
+        findViewById<TextView>(R.id.selectedNightText).text = sentences
         val offsets = if (item.has("eventOffsetsV1"))
             SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
         val notifications = if (item.has("notificationOffsetsV1"))
@@ -815,7 +837,7 @@ class MainActivity : Activity() {
         val pauseSummary = findViewById<TextView>(R.id.selectedNightPausesSummary)
         val pauseStrip = findViewById<PauseStripView>(R.id.selectedNightPauses)
         if (!item.has(SessionStore.PAUSE_COUNT)) {
-            pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
+            pauseSummary.text = "Ova noć je snimljena pre nego što su tihi razmaci počeli da se prate."
             pauseStrip.show(emptyList(), start, end)
         } else {
             val list = item.optJSONArray(SessionStore.PAUSES)
@@ -823,11 +845,7 @@ class MainActivity : Activity() {
                 PauseStripView.Mark(((it.optLong(0) * 1000.0) / (end - start).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f), it.optInt(1))
             }
             val count = item.optInt(SessionStore.PAUSE_COUNT)
-            val hours = metrics?.analysedHours ?: ((end - start) / 3_600_000.0)
-            pauseSummary.text = if (count == 0) "Nije bilo tihih pauza od 10 s i duže posle hrkanja." else
-                "$count pauza" +
-                (if (hours > 0.5) " · " + NightReport.decimal(count / hours) + " na sat" else "") +
-                (marks.maxOfOrNull { it.seconds }?.let { " · najduža $it s" } ?: "")
+            pauseSummary.text = NightSummary.quietGaps(count, marks.maxOfOrNull { it.seconds })
             pauseStrip.show(marks, start, end)
         }
         if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
@@ -988,7 +1006,7 @@ class MainActivity : Activity() {
             confidence.text = if (age > 30_000L) {
                 "⚠ Nema novih rezultata više od 30 s — proveri dijagnostiku."
             } else if (active.optBoolean("modelActive")) {
-                "YAMNet lokalno • Snoring skor: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
+                "YAMNet lokalno • YAMNet verovatnoća: ${"%.2f".format(Locale.US, active.optDouble("lastScore"))} (prag ${"%.2f".format(Locale.US, active.optDouble("threshold", 0.07))})"
             } else "AI model se učitava…"
             confidence.typeface = if (age > 30_000L) Fonts.bold(this@MainActivity) else Fonts.regular(this@MainActivity)
         } else {
@@ -1038,7 +1056,9 @@ class MainActivity : Activity() {
         val advanced = settings.advancedMode
         val running = MonitorService.isActive
         fun show(visible: Boolean) = if (visible) android.view.View.VISIBLE else android.view.View.GONE
-        listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
+        // Live numbers exist only while monitoring; last night is summarised in the "Sinoć" card.
+        findViewById<android.view.View>(R.id.liveCard).visibility = show(running)
+        listOf(R.id.statusLabel, R.id.globalStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
@@ -1066,9 +1086,9 @@ class MainActivity : Activity() {
     private fun showStats(item: JSONObject?, active: Boolean) {
         if (item == null) {
             sessionTime.text = "Još nema praćenja"
-            episodeStats.text = "Epizode hrkanja: 0"
+            episodeStats.text = "Prepoznati hrkaji: 0"
             snoreStats.text = "Procenjeno hrkanje: 0 s"
-            alertStats.text = "Serije alarma: 0 · Predato Androidu: 0"
+            alertStats.text = "Vibracije: 0 · Predato Androidu: 0"
             return
         }
         val begin = item.optLong("start")
@@ -1087,7 +1107,7 @@ class MainActivity : Activity() {
         val deliveryDetails = reliability?.let {
             "\nBlokirana: ${it.optInt("blocked")} · Greške slanja: ${it.optInt("sendErrors")}"
         } ?: "\nDetalji slanja nisu dostupni."
-        alertStats.text = "Serije alarma: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
+        alertStats.text = "Vibracije poslate na sat: ${item.optInt("alerts")}\nPredato Androidu: $postedLabel" +
             deliveryDetails + "\nVibracija sata nije automatski potvrđena."
     }
 
@@ -1229,7 +1249,7 @@ class MainActivity : Activity() {
             AlertResponseRecord.read(row)?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } } })
         findViewById<TextView>(R.id.watchEffectPeriod).text =
             "Poslednjih $trendDays dana · ${periodRows.size} noći" +
-            (periodMedian?.let { " · medijana do tišine $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
+            (periodMedian?.let { " · hrkanje obično prestane za $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
         val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
         val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
             val hourly = row.optJSONObject("hourly")
@@ -1282,7 +1302,7 @@ class MainActivity : Activity() {
         comparisonChart.render(days.reversed().map { day ->
             val r = day.trend
             AnalyticsRowsView.Row(day.date.format(format), r.eventsPerHour,
-                r.eventsPerHour?.let { NightReport.decimal(it) + " događaja/h  •  " +
+                r.eventsPerHour?.let { NightReport.decimal(it) + " hrkaja na sat  •  " +
                     NightReport.decimal(r.hours) + " h analize" } ?: "Nema uporedivog merenja")
         })
         for ((id, period) in listOf(R.id.trend7 to 7, R.id.trend30 to 30)) {
@@ -1299,10 +1319,10 @@ class MainActivity : Activity() {
         val previous = HistoryTrends.summarize(nights, previousFrom, from - 1, sensitivity)
         val rate = summary.eventsPerHour
         val prior = previous.eventsPerHour
-        val delta = if (rate != null && prior != null) NightReport.decimal(rate - prior) + " događaja/h u odnosu na prethodni period"
+        val delta = if (rate != null && prior != null) NightReport.decimal(rate - prior) + " hrkaja na sat u odnosu na prethodni period"
             else "Nema dovoljnog poređenja sa prethodnim periodom."
         comparisonDetails.text = "$trendDays dana · " +
-            (rate?.let { NightReport.decimal(it) + " događaja/h" } ?: "nema podataka") +
+            (rate?.let { NightReport.decimal(it) + " hrkaja na sat" } ?: "nema podataka") +
             "\n${summary.sessions} sesija · ${NightReport.decimal(summary.hours)} h analize\n$delta\n" +
             "Ista podešena osetljivost; ≥30 min i ≥80% pokrivenosti po sesiji. " +
             "Adaptivna detekcija može menjati rezultate. Nije medicinsko merenje."
@@ -1446,7 +1466,7 @@ class MainActivity : Activity() {
                 count++
             }
             return if (hours <= 0.0) "Nema uporedivih podataka" else
-                String.format(Locale.ROOT, "%.1f hrkaja/h · %.1f serija alarma/h (%d sesija, %.1f h analize)",
+                String.format(Locale.ROOT, "%.1f hrkaja na sat · %.1f vibracija na sat (%d sesija, %.1f h analize)",
                     events / hours, alarms / hours, count, hours)
         }
         val stats = rows.mapNotNull { AdaptiveDecisionStats.read(it) }
@@ -2463,8 +2483,8 @@ class MainActivity : Activity() {
         paint(R.id.sensNormal, sensitivity == Sensitivity.NORMAL)
         paint(R.id.sensHigh, sensitivity == Sensitivity.HIGH)
         findViewById<TextView>(R.id.sensitivityHint).text = when (sensitivity) {
-            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih buđenja, ali može da propusti tiše hrkanje."
-            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih buđenja."
+            Sensitivity.LOW -> "Reaguje samo na jasno hrkanje. Najmanje lažnih vibracija, ali može da propusti tiše hrkanje."
+            Sensitivity.NORMAL -> "Ravnoteža između propuštenog hrkanja i lažnih vibracija."
             Sensitivity.HIGH -> "Hvata i tiše hrkanje. Najmanje propušta, ali češće reaguje na ventilator, TV ili govor."
         }
         val mode = settings.alertMode
@@ -2473,10 +2493,10 @@ class MainActivity : Activity() {
         paint(R.id.alarmNormal, mode == AlertMode.NORMAL)
         paint(R.id.alarmStrong, mode == AlertMode.STRONG)
         findViewById<TextView>(R.id.alarmHint).text = when (mode) {
-            AlertMode.GENTLE -> "Jedno obaveštenje na satu."
-            AlertMode.NORMAL -> "Dva obaveštenja u razmaku od ${plan.intervalSeconds} s."
-            AlertMode.STRONG -> "Tri obaveštenja u razmaku od ${plan.intervalSeconds} s."
-        } + " Sledeće buđenje najranije posle ${plan.cooldownSeconds} s."
+            AlertMode.GENTLE -> "Jedna vibracija na satu za svako hrkanje."
+            AlertMode.NORMAL -> "Dve vibracije u razmaku od ${plan.intervalSeconds} s."
+            AlertMode.STRONG -> "Tri vibracije u razmaku od ${plan.intervalSeconds} s."
+        } + " Sledeća vibracija najranije posle ${plan.cooldownSeconds} s."
     }
 
     private fun refreshReadiness() {
@@ -2618,7 +2638,7 @@ class MainActivity : Activity() {
         fun mark(ok: Boolean) = if (ok) "✓" else "○"
         val completed = listOf(mic, alarm, battery).count { it }
         heading("Spremni za mirnu noć?", 24f, true)
-        heading("Podesite mikrofon, alarm i rad u pozadini za noćno praćenje.", 15f)
+        heading("Podesi mikrofon, obaveštenja i rad u pozadini.", 15f)
         heading("Napredak podešavanja · $completed od 3", 14f, true)
         content.addView(android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 3
