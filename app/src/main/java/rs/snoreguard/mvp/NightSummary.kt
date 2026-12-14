@@ -22,6 +22,8 @@ object NightSummary {
         }
     }
 
+    private fun times(n: Int) = if (n % 10 == 1 && n % 100 != 11) "put" else "puta"
+
     private fun vibrations(n: Int) = when {
         n % 10 == 1 && n % 100 != 11 -> "vibraciju"
         n % 10 in 2..4 && n % 100 !in 12..14 -> "vibracije"
