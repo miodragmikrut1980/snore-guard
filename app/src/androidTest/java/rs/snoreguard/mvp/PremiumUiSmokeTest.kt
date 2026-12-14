@@ -21,6 +21,9 @@ class PremiumUiSmokeTest {
                 assertEquals(0, countViews(activity.findViewById(R.id.pageMonitor), NightFlowChartView::class.java))
                 // Live numbers only while monitoring runs; nothing technical on the Noć screen otherwise.
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.liveCard).visibility)
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.liveCard).visibility)
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
                 // The emulator has no nights, so the "Sinoć" card stays hidden.
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.lastNightCard).visibility)
                 assertEquals(View.GONE,activity.findViewById<View>(R.id.pageSetup).visibility)
