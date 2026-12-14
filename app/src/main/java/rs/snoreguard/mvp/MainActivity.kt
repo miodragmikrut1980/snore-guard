@@ -669,6 +669,10 @@ class MainActivity : Activity() {
         // Noć shows only last night's score; the full report is in Izveštaji.
         renderNightCard(R.id.lastNightCard, R.id.nightScore, 0, 0, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
+        // Without a selected night there is nothing to unfold; never show an older night's details.
+        val details = findViewById<android.view.View>(R.id.nightDetailsPanel)
+        findViewById<android.view.View>(R.id.nightDetailsToggle).visibility = if (item == null) android.view.View.GONE else android.view.View.VISIBLE
+        details.visibility = if (item != null && sectionStates[R.id.nightDetailsPanel] == true) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     /** Older = +1, newer = -1; history is sorted newest first. */
@@ -1006,7 +1010,7 @@ class MainActivity : Activity() {
             }
         }
         if (currentTab == 2) showSavedClips()
-        if (currentTab == 0) refreshReadiness()
+        if (currentTab == AppNavigation.NIGHT || currentTab == AppNavigation.SETUP) refreshReadiness()
         findViewById<Switch>(R.id.phoneVibrationSwitch).isEnabled = !manualBurst.isRunning
         test.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
         testBurst.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
@@ -1039,7 +1043,7 @@ class MainActivity : Activity() {
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
             R.id.statsDashboard, R.id.reliabilityPanel, R.id.comparisonDetails,
-            R.id.weekdayTitle, R.id.weekdayNote, R.id.weekdayBars, R.id.heatmapCard, R.id.historyToggle,
+            R.id.weekdayCard, R.id.heatmapCard, R.id.historyToggle,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
             R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
             R.id.alarmWindowNote, R.id.smartFollowupsSwitch, R.id.smartFollowupsNote,
