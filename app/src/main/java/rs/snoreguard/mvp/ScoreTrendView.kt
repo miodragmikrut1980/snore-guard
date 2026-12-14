@@ -25,10 +25,14 @@ class ScoreTrendView @JvmOverloads constructor(context: Context, attrs: Attribut
     private var points: List<NightCharts.TrendPoint> = emptyList()
     private var average: Int? = null
 
-    fun show(nights: List<NightCharts.TrendPoint>) {
+    /** Average of the first three nights ever, drawn as a dashed reference line. */
+    private var baseline: Int? = null
+
+    fun show(nights: List<NightCharts.TrendPoint>, baseline: Int? = null) {
         val sorted = nights.sortedBy { it.start }
-        if (sorted == points) return
+        if (sorted == points && baseline == this.baseline) return
         points = sorted
+        this.baseline = baseline
         average = NightCharts.average(sorted)
         contentDescription = if (sorted.isEmpty()) "Još nema noći sa skorom" else
             "Skor kroz ${sorted.size} noći, prosek $average, poslednja noć ${sorted.last().score}"
@@ -66,6 +70,17 @@ class ScoreTrendView @JvmOverloads constructor(context: Context, attrs: Attribut
         }
         paint.color = context.getColor(R.color.card_outline)
         canvas.drawRect(left, bottom, right, bottom + 1 * d, paint)
+        baseline?.let { b ->
+            val y = bottom - (bottom - top) * b.coerceIn(0, 100) / 100f
+            val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 1.5f * d; color = context.getColor(R.color.text_secondary)
+                pathEffect = android.graphics.DashPathEffect(floatArrayOf(6 * d, 5 * d), 0f)
+            }
+            canvas.drawLine(left, y, right, y, dash)
+            paint.color = context.getColor(R.color.text_secondary); paint.textSize = 10 * sp; paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("polazna tačka $b", right, y - 4 * d, paint)
+            paint.textAlign = Paint.Align.LEFT
+        }
         // Trailing 7-night average, drawn over the bars so the direction reads at a glance.
         val rolling = TrendCharts.rolling(points.map { it.score })
         if (rolling.size > 1) {

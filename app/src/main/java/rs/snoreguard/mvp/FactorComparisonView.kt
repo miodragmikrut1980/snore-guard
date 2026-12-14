@@ -21,12 +21,12 @@ class FactorComparisonView @JvmOverloads constructor(context: Context, attrs: At
         rows = comparisons
         contentDescription = if (comparisons.isEmpty()) "Još nema dovoljno označenih noći za poređenje" else
             comparisons.joinToString(". ") {
-                "${it.factor.label}: skor ${it.withAverage} sa, ${it.withoutAverage} bez, ${it.withNights} i ${it.withoutNights} noći"
+                "${it.factor.label}: skor ${it.withAverage} sa, ${it.withoutAverage} bez, ${it.withNights} i ${it.withoutNights} noći, ${TrendSummary.factorVerdict(it.difference)}"
             }
         requestLayout(); invalidate()
     }
 
-    private fun rowHeight() = 16 * sp + 6 * d + 14 * d + 16 * d
+    private fun rowHeight() = 16 * sp + 6 * d + 14 * d + 16 * d + 16 * sp
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val content = if (rows.isEmpty()) 40 * d else rows.size * rowHeight() + 24 * d + 12 * sp
@@ -57,7 +57,7 @@ class FactorComparisonView @JvmOverloads constructor(context: Context, attrs: At
             paint.typeface = Fonts.regular(context)
             paint.textSize = 12 * sp
             paint.color = secondary
-            canvas.drawText("  · ${row.withNights} / ${row.withoutNights} noći", labelEnd, textY, paint)
+            canvas.drawText("  · ${row.withNights} sa / ${row.withoutNights} bez", labelEnd, textY, paint)
             val diff = row.difference
             paint.typeface = Fonts.bold(context)
             paint.textSize = 14 * sp
@@ -84,6 +84,8 @@ class FactorComparisonView @JvmOverloads constructor(context: Context, attrs: At
             paint.style = Paint.Style.FILL
             paint.color = context.getColor(R.color.chart_band3)
             canvas.drawCircle(x(row.withAverage), lineY, 7 * d, paint)
+            paint.color = secondary; paint.textSize = 12 * sp; paint.typeface = Fonts.regular(context)
+            canvas.drawText(TrendSummary.factorVerdict(row.difference), 0f, lineY + 12 * d + 12 * sp, paint)
             y += rowHeight()
         }
         paint.color = secondary
