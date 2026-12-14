@@ -17,9 +17,21 @@ class PremiumUiSmokeTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
-                assertEquals(View.GONE,activity.findViewById<View>(R.id.testsPanel).visibility)
-                activity.findViewById<Button>(R.id.testsToggle).performClick()
+                // Noć keeps only what is needed before sleep; details live in Reports.
+                assertNull(activity.findViewById<View>(R.id.pageMonitor).findViewById<View>(R.id.nightFlow))
+                // The emulator has no nights, so the "Sinoć" card stays hidden.
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.lastNightCard).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.pageSetup).visibility)
+                activity.findViewById<View>(R.id.readyRow).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageSetup).visibility)
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
+                assertTrue(activity.findViewById<Button>(R.id.tabMonitor).isSelected)
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageSetup).visibility)
+                activity.findViewById<Button>(R.id.setupBackButton).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
                 activity.findViewById<Button>(R.id.tabStats).performClick()
                 // Simple mode (default) shows trends directly; the toggle exists only in Advanced mode.
                 if (activity.findViewById<View>(R.id.trendsPanel).visibility != View.VISIBLE)
@@ -33,7 +45,7 @@ class PremiumUiSmokeTest {
                 activity.findViewById<Button>(R.id.tabClips).performClick()
                 assertEquals(5,activity.findViewById<Spinner>(R.id.clipFilter).count)
                 activity.findViewById<Button>(R.id.tabMonitor).performClick()
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
             }
         }
     }
