@@ -30,8 +30,8 @@ android {
         applicationId = "rs.snoreguard.mvp"
         minSdk = 26
         targetSdk = 36
-        versionCode = 183
-        versionName = "1.0.0-rc.34"
+        versionCode = 184
+        versionName = "1.0.0-rc.35"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

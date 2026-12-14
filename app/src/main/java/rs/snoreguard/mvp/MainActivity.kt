@@ -1,5 +1,7 @@
 package rs.snoreguard.mvp
 
+import kotlin.math.roundToInt
+
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -812,10 +814,12 @@ class MainActivity : Activity() {
         val response = AlertResponseRecord.read(item)
         // One estimate everywhere: snoring frames × window step, as in the live counters.
         val snoreSeconds = item.optInt("snoreFrames").toLong() * item.optInt("hopMs", 975) / 1_000L
+        val tagged = factorsOf(item).mapNotNull { key -> NightFactors.Factor.values().firstOrNull { it.key == key }?.label }
         val sentences = NightSummary.sentences(snoreSeconds, (end - start).coerceAtLeast(0L) / 1_000L,
             item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0, score, average,
             settings.watchConfirmed(System.currentTimeMillis())).let { lines ->
-                if (score == null) listOf(NightSummary.missingScore((end - start).coerceAtLeast(0L) / 1_000L, metrics?.coverage)) + lines else lines
+                (if (score == null) listOf(NightSummary.missingScore((end - start).coerceAtLeast(0L) / 1_000L, metrics?.coverage)) + lines else lines) +
+                    listOfNotNull(NightSummary.trendNote(score, average, tagged))
             }.joinToString("\n")
         if (cardId == R.id.lastNightCard) {
             findViewById<TextView>(R.id.lastNightHeadline).text = NightSummary.headline(score)
@@ -1252,15 +1256,35 @@ class MainActivity : Activity() {
                 val day = java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).toLocalDate()
                 !day.isBefore(today.minusDays(trendDays.toLong() - 1)) && !day.isAfter(today)
             }.mapNotNull { row -> nightScore(row)?.let { NightCharts.TrendPoint(row.optLong("start"), it) } }
-        findViewById<ScoreTrendView>(R.id.scoreTrend).show(scorePoints)
-        val recent = scorePoints.sortedByDescending { it.start }.take(7)
-        findViewById<TextView>(R.id.scoreTrendSummary).text =
-            (NightCharts.average(scorePoints)?.let { "Prosek $it · ${scorePoints.size} noći" } ?: "Još nema noći sa skorom") +
-            (if (scorePoints.size >= 10) NightCharts.average(recent)?.let { " · poslednjih 7: $it" } ?: "" else "") +
-            "\nSkor = udeo noći sa detektovanim hrkanjem; četvrtina noći = 100. Ista osetljivost, nije medicinsko merenje."
+        // All nights at this sensitivity, oldest first: baseline, rolling averages and months come from these.
+        val allScored = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
+            .mapNotNull { row -> nightScore(row)?.let { row.optLong("start") to it } }.sortedBy { it.first }
+        val baselineNights = allScored.take(3)
+        val baseline = if (baselineNights.size == 3) baselineNights.map { it.second }.average().roundToInt() else null
+        findViewById<ScoreTrendView>(R.id.scoreTrend).show(scorePoints, baseline)
+        val newestFirst = allScored.reversed().map { it.second }
+        val weekStart = today.minusDays(6)
+        val baselineStarts = baselineNights.map { it.first }.toSet()
+        val thisWeek = allScored.filter { (start, _) -> start !in baselineStarts &&
+            !java.time.Instant.ofEpochMilli(start).atZone(zone).toLocalDate().isBefore(weekStart) }.map { it.second }
+        val monthName = java.time.format.DateTimeFormatter.ofPattern("LLLL", Locale.forLanguageTag("sr-Latn-RS"))
+        fun monthAverage(month: java.time.YearMonth) = allScored.filter { (start, _) ->
+            java.time.YearMonth.from(java.time.Instant.ofEpochMilli(start).atZone(zone)) == month }.map { it.second }
+            .takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+        val month = java.time.YearMonth.from(today)
+        findViewById<TextView>(R.id.scoreTrendSummary).text = listOfNotNull(
+            TrendSummary.headline(newestFirst.take(7), newestFirst.drop(7).take(7)),
+            TrendSummary.monthLine(month.format(monthName), monthAverage(month), month.minusMonths(1).format(monthName), monthAverage(month.minusMonths(1))),
+            TrendSummary.baselineChange(baselineNights.map { it.second }, thisWeek),
+            "Grafikon: poslednjih $trendDays dana. Manje je bolje.").joinToString("\n")
         val factorNights = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
             .mapNotNull { row -> nightScore(row)?.let { NightFactors.Night(factorsOf(row), it) } }
         findViewById<FactorComparisonView>(R.id.factorComparison).show(NightFactors.compare(factorNights))
+        val pending = TrendSummary.pendingFactors(factorNights)
+        findViewById<TextView>(R.id.factorPending).apply {
+            text = pending.joinToString("\n")
+            visibility = if (pending.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        }
         val nightDay = { row: JSONObject ->
             java.time.Instant.ofEpochMilli(row.optLong("start")).atZone(zone).minusHours(12).toLocalDate() }
         val dayScores = history.filter { !it.optBoolean("isTest") && it.optString("sensitivity") == sensitivity }
@@ -1276,9 +1300,13 @@ class MainActivity : Activity() {
             periodRows.size)
         val periodMedian = TrendCharts.median(periodRows.flatMap { row ->
             AlertResponseRecord.read(row)?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } } })
+        val responses = periodRows.mapNotNull { AlertResponseRecord.read(it) }
+        val settledTotal = responses.sumOf { it.settled }
+        val assessedTotal = responses.sumOf { it.assessed }
         findViewById<TextView>(R.id.watchEffectPeriod).text =
-            "Poslednjih $trendDays dana · ${periodRows.size} noći" +
-            (periodMedian?.let { " · hrkanje obično prestane za $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
+            (if (assessedTotal > 0) "Vibracija je pomogla $settledTotal od $assessedTotal puta (${settledTotal * 100 / assessedTotal}%)" +
+                (periodMedian?.let { " · obično za $it s" } ?: "") + ".\n" else "") +
+            "Poslednjih $trendDays dana · ${periodRows.size} noći. Povezanost u vremenu, ne dokaz uzroka."
         val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
         val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
             val hourly = row.optJSONObject("hourly")

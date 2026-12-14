@@ -274,8 +274,10 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Šta menja tvoje hrkanje" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary"
-                        android:text="Prosečan skor označenih noći sa i bez faktora. Poređenje tvojih noći, ne dokaz uzroka."/>
+                        android:text="Sve označene noći (ista osetljivost): prosečan skor sa i bez faktora. Poređenje tvojih noći, ne dokaz uzroka."/>
                     <rs.snoreguard.mvp.FactorComparisonView android:id="@+id/factorComparison" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                    <TextView android:id="@+id/factorPending" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                        android:textSize="13sp" android:textColor="@color/text_secondary" android:visibility="gone" />
                 </LinearLayout>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Koliko vibracija pomaže" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>

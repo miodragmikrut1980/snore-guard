@@ -1,3 +1,11 @@
+## v1.0.0-rc.35 — Trends show the difference
+
+- Trend headline: "Prosek poslednjih 7 noći: 32 (prethodnih 7: 41)", a month line ("Decembar: prosek 31 · novembar 44") and the change against your baseline ("Hrkanje ovih 7 dana: −22% u odnosu na tvoju polaznu tačku (prve 3 noći)"). The baseline is drawn as a dashed line on the chart; the score definition lives in "Šta znači skor?".
+- Factors read "Alkohol +18 · 5 sa / 9 bez" with a verdict under the bar ("verovatno više hrkanja", "verovatno manje hrkanja", "nema jasne razlike"), and factors without enough nights say how many are missing.
+- "Koliko vibracija pomaže" starts with "Vibracija je pomogla 14 od 19 puta (74%) · obično za 12 s."
+- Each block names its period; factors use all tagged nights at the same sensitivity.
+- A night well above your average adds: "Ova noć je dosta iznad tvog proseka. Označeno: alkohol. Prati trend, ne jednu noć."
+
 ## v1.0.0-rc.34 — Doctor PDF, one watch try, simpler recordings
 
 - Doctor PDF: "Izveštaj o hrkanju — za razgovor sa lekarom · nije medicinski nalaz". Page 1 is a table of up to 7 nights (monitored, score and band, snoring time and %, vibrations, helped, factors); then one page per night in the same words as the app. Detector names, AI windows and smart counters moved to a one-line technical footnote; "AI zastoji" is now "prekidi analize".

@@ -110,4 +110,12 @@ object NightSummary {
         return listOf(duration(monitoredSeconds), score?.let { "$it · ${band(it)}" } ?: "—", stats[0].first + share,
             stats[1].first, stats[2].first, factors.joinToString(", ").ifEmpty { "—" })
     }
+
+    /** A night well above the user's own average gets context, not alarm. */
+    fun trendNote(score: Int?, average: Int?, factors: List<String>): String? {
+        if (score == null || average == null || score < average + 15) return null
+        return "Ova noć je dosta iznad tvog proseka." +
+            (if (factors.isEmpty()) "" else " Označeno: " + factors.joinToString(", ") { it.lowercase() } + ".") +
+            " Prati trend, ne jednu noć."
+    }
 }
