@@ -371,11 +371,11 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.openLastNightButton).setOnClickListener {
             selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
-        findViewById<Button>(R.id.latestNightButton).setOnClickListener {
-            selectedNightStart = null; selectedNightEnd = null; refresh()
-        }
-        findViewById<Button>(R.id.pickNightButton).setOnClickListener { pickNight() }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
+        findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }
+        findViewById<Button>(R.id.reportTrendsTab).setOnClickListener { showReportSegment(1) }
+        showReportSegment(reportSegment, refreshAfter = false)
         findViewById<android.view.View>(R.id.prevNightButton).setOnClickListener { stepNight(1) }
         findViewById<android.view.View>(R.id.nextNightButton).setOnClickListener { stepNight(-1) }
         findViewById<Button>(R.id.readSleepButton).setOnClickListener { readSleep() }
@@ -395,6 +395,7 @@ class MainActivity : Activity() {
         outState.putString("clipFilter",clipFilter)
         tabScroll[currentTab] = findViewById<android.widget.ScrollView>(R.id.pageScroll).scrollY
         outState.putIntArray("tabScroll",tabScroll.copyOf())
+        outState.putInt("reportSegment", reportSegment)
         sectionStates.forEach { (id, value) -> outState.putBoolean("section$id",value) }
         outState.putInt("trendDays", trendDays)
         selectedNightStart?.let { outState.putLong("selectedStart", it) }
@@ -405,11 +406,8 @@ class MainActivity : Activity() {
     private fun setupPremiumControls(saved: Bundle?) {
         val sections = listOf(
             Triple(R.id.diagnosticsToggle,R.id.diagnosticsPanel,"Tehnička dijagnostika"),
-            Triple(R.id.sleepToggle,R.id.sleepPanel,"Faze sna · Health Connect"),
-            Triple(R.id.hourlyToggle,R.id.hourlyPanel,"Hrkanje po satima"),
-            Triple(R.id.trendsToggle,R.id.trendsPanel,"Trendovi 7 / 30 dana"),
+            Triple(R.id.nightDetailsToggle,R.id.nightDetailsPanel,"Detalji noći"),
             Triple(R.id.historyToggle,R.id.historyPanel,"Istorija sesija"),
-            Triple(R.id.reliabilityToggle,R.id.reliabilityPanel,"Pouzdanost izabrane noći"),
             Triple(R.id.clipToolsToggle,R.id.clipToolsPanel,"Izvoz i brisanje snimaka")
         )
         sections.forEach { (button,panel,title) ->
@@ -517,6 +515,25 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Otkaži", null)
             .show()
+    }
+
+    /** Izveštaji: 0 = one night, 1 = trends across nights. */
+    private var reportSegment = 0
+
+    private fun showReportSegment(segment: Int, refreshAfter: Boolean = true) {
+        reportSegment = segment
+        findViewById<android.view.View>(R.id.reportNightSection).visibility = if (segment == 0) android.view.View.VISIBLE else android.view.View.GONE
+        findViewById<android.view.View>(R.id.reportTrendsSection).visibility = if (segment == 1) android.view.View.VISIBLE else android.view.View.GONE
+        listOf(R.id.reportNightTab to 0, R.id.reportTrendsTab to 1).forEach { (id, value) ->
+            findViewById<Button>(id).apply {
+                val on = value == segment
+                setBackgroundResource(if (on) R.drawable.bg_primary else R.drawable.bg_secondary)
+                setTextColor(getColor(if (on) R.color.button_text else R.color.text_primary))
+                isSelected = on
+                contentDescription = text.toString() + if (on) ", izabrano" else ""
+            }
+        }
+        if (refreshAfter) refresh()
     }
 
     private fun selectTab(index: Int) {
@@ -647,10 +664,6 @@ class MainActivity : Activity() {
         val latest = rows.firstOrNull()
         val metrics = latest?.let { NightReport.metrics(it) }
         val response = latest?.let { AlertResponseRecord.read(it) }
-        findViewById<TextView>(R.id.selectedNightSummary).text = item?.let {
-            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
-                "\n" + alarmPlanLabel(it)
-        } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
         renderNightNav(rows, item)
         // Noć shows only last night's score; the full report is in Izveštaji.
@@ -983,7 +996,7 @@ class MainActivity : Activity() {
         if (currentTab == 1 && sectionStates[R.id.historyPanel] == true) showHistory(rows)
         if (currentTab == 0 || currentTab == 1) showArchive(rows, selected)
         if (currentTab == 1) {
-            if (sectionStates[R.id.hourlyPanel] == true || sectionStates[R.id.trendsPanel] == true) showCharts(selected, rows)
+            if (sectionStates[R.id.nightDetailsPanel] == true || reportSegment == 1) showCharts(selected, rows)
             showAdvancedAnalytics(selected, false)
             val key = selected?.let { it.optLong("start").toString() + ":" + it.optLong("end") }.orEmpty()
             if (key != sleepSelection || (Build.VERSION.SDK_INT >= 34 &&
@@ -1025,26 +1038,19 @@ class MainActivity : Activity() {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
-            R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
-            R.id.trendsToggle, R.id.comparisonDetails,
+            R.id.statsDashboard, R.id.reliabilityPanel, R.id.comparisonDetails,
+            R.id.weekdayTitle, R.id.weekdayNote, R.id.weekdayBars, R.id.heatmapCard, R.id.historyToggle,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
             R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
             R.id.alarmWindowNote, R.id.smartFollowupsSwitch, R.id.smartFollowupsNote,
             R.id.statsOnlyTitle, R.id.backupButton, R.id.restoreButton, R.id.exportCsvButton, R.id.exportStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(advanced)
         }
-        if (!advanced && sectionStates[R.id.trendsPanel] != true) {
-            // Simple mode shows trends and factors directly instead of behind a toggle.
-            sectionStates[R.id.trendsPanel] = true
-            findViewById<android.view.View>(R.id.trendsPanel).visibility = android.view.View.VISIBLE
-            findViewById<Button>(R.id.trendsToggle).text = "Trendovi 7 / 30 dana   −"
-        }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
-        listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
+        listOf(R.id.diagnosticsToggle,
             R.id.advancedTrendsCard, R.id.adaptiveTrendsCard).forEach { findViewById<android.view.View>(it).visibility = shown }
         if (advanced) return
-        listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
-            R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->
+        listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.historyToggle to R.id.historyPanel).forEach { (toggleId, panelId) ->
             if (sectionStates[panelId] == true) {
                 sectionStates[panelId] = false
                 findViewById<Button>(toggleId).apply { text = text.toString().replace("−", "+") }
@@ -1107,7 +1113,7 @@ class MainActivity : Activity() {
 
     private fun showCharts(latest: JSONObject?, history: List<JSONObject>) {
         val zone = java.time.ZoneId.systemDefault()
-        if (sectionStates[R.id.hourlyPanel] == true) {
+        if (sectionStates[R.id.nightDetailsPanel] == true) {
         val start = latest?.optLong("start") ?: 0L
         val end = latest?.optLong("end") ?: 0L
         val hourly = latest?.optJSONObject("hourly")
@@ -1181,7 +1187,7 @@ class MainActivity : Activity() {
                 "Snimci su dostupni samo za sačuvane isečke. Reakcije su grupisane po satu početka alarma, ne po tačnom trenutku povratka; prikazane su samo zabeležene reakcije."
         }
 
-        if (sectionStates[R.id.trendsPanel] != true) return
+        if (reportSegment != 1) return
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
         val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}:${it.optJSONArray(NightFactors.FIELD)}" } +

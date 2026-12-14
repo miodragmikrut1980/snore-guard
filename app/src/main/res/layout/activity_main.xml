@@ -92,194 +92,203 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Tvoj san" android:fontFamily="@font/nunito_bold"
             android:textColor="@color/text_primary" android:textSize="29sp" />
-        <LinearLayout android:id="@+id/nightNav" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:orientation="horizontal" android:gravity="center_vertical">
-            <ImageButton android:id="@+id/prevNightButton" android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_chevron_left" android:background="@drawable/bg_secondary" android:contentDescription="Prethodna noć" />
-            <LinearLayout android:id="@+id/nightTitleBox" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:orientation="vertical" android:gravity="center" android:minHeight="48dp"
-                android:background="?android:attr/selectableItemBackground" android:clickable="true" android:focusable="true">
-                <TextView android:id="@+id/nightTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Nema završene noći" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:id="@+id/nightSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:textColor="@color/text_secondary" android:textSize="13sp" />
+        <LinearLayout android:id="@+id/reportSegments" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:orientation="horizontal">
+            <Button android:id="@+id/reportNightTab" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="46dp"  android:text="Noć" android:textAllCaps="false"
+                android:textSize="15sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            <Button android:id="@+id/reportTrendsTab" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:minHeight="46dp" android:layout_marginStart="6dp" android:text="Trendovi" android:textAllCaps="false"
+                android:textSize="15sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/reportNightSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:id="@+id/nightNav" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:orientation="horizontal" android:gravity="center_vertical">
+                <ImageButton android:id="@+id/prevNightButton" android:layout_width="48dp" android:layout_height="48dp"
+                    android:src="@drawable/ic_chevron_left" android:background="@drawable/bg_secondary" android:contentDescription="Prethodna noć" />
+                <LinearLayout android:id="@+id/nightTitleBox" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:orientation="vertical" android:gravity="center" android:minHeight="48dp"
+                    android:background="?android:attr/selectableItemBackground" android:clickable="true" android:focusable="true">
+                    <TextView android:id="@+id/nightTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Nema završene noći" android:textColor="@color/text_primary" android:textSize="18sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/nightSubtitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:textColor="@color/text_secondary" android:textSize="13sp" />
+                </LinearLayout>
+                <ImageButton android:id="@+id/nextNightButton" android:layout_width="48dp" android:layout_height="48dp"
+                    android:src="@drawable/ic_chevron_right" android:background="@drawable/bg_secondary" android:contentDescription="Sledeća noć" />
             </LinearLayout>
-            <ImageButton android:id="@+id/nextNightButton" android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_chevron_right" android:background="@drawable/bg_secondary" android:contentDescription="Sledeća noć" />
-        </LinearLayout>
-        <Button android:id="@+id/pickNightButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:layout_marginTop="8dp" android:text="Izaberi datum iz kalendara" android:textAllCaps="false"
-            android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" />
-        <Button android:id="@+id/latestNightButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-            android:layout_marginTop="8dp" android:text="Poslednja završena sesija" android:textAllCaps="false"
-            android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" />
-        <TextView android:id="@+id/selectedNightSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp"
-            android:text="Nema završene sesije." android:textColor="@color/text_primary" android:textSize="14sp" />
-        <LinearLayout android:id="@+id/selectedNightCard" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
-            <rs.snoreguard.mvp.NightScoreView android:id="@+id/selectedNightScore" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Tok noći" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                android:text="Koliko često je hrkanje detektovano u svakih 10 minuta. Tačke iznad su vibracije." android:textSize="13sp" android:textColor="@color/text_secondary"/>
-            <rs.snoreguard.mvp.NightFlowChartView android:id="@+id/selectedNightFlow" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Najduže epizode" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.EpisodesView android:id="@+id/selectedNightEpisodes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Vreme do tišine posle vibracije" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.ReactionStripView android:id="@+id/selectedNightReaction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <TextView android:id="@+id/selectedNightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                android:textSize="14sp" android:textColor="@color/text_primary"/>
-            <rs.snoreguard.mvp.PauseStripView android:id="@+id/selectedNightPauses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
-                android:textSize="12sp" android:textColor="@color/text_secondary"/>
-            <Button android:id="@+id/selectedNightClipsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-                android:layout_marginTop="16dp" android:text="Preslušaj snimke" android:textAllCaps="false" android:textSize="15sp"
-                android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <LinearLayout android:id="@+id/selectedNightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
-        </LinearLayout>
-        <rs.snoreguard.mvp.StatsDashboardView android:id="@+id/statsDashboard"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" />
-        <Button android:id="@+id/reliabilityToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Pouzdanost izabrane noći  +" android:textAllCaps="false" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:layout_marginTop="12dp"/>
-        <LinearLayout android:id="@+id/reliabilityPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-            <TextView android:id="@+id/selectedReliability" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="14sp" android:background="@drawable/bg_card" android:padding="16dp"/>
-        </LinearLayout>
-        <Button android:id="@+id/doctorPdfButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="50dp" android:layout_marginTop="12dp"
-            android:text="Izveštaj za lekara (PDF)" android:textAllCaps="false"
-            android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
-        <Button android:id="@+id/sleepToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Faze sna  +"/>
-        <LinearLayout android:id="@+id/sleepPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:background="@drawable/bg_card"
-            android:padding="16dp" android:orientation="vertical">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Faze sna iz Health Connect-a" android:textStyle="bold"
-                android:textColor="@color/text_primary" android:textSize="17sp" />
-            <Button android:id="@+id/readSleepButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:minHeight="50dp" android:layout_marginTop="8dp" android:textAllCaps="false"
-                android:text="Učitaj san iz Health Connect" android:background="@drawable/bg_primary"
-                android:textColor="@color/button_text" />
-            <Button android:id="@+id/manageSleepButton" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="6dp" android:textAllCaps="false"
-                android:text="Health Connect – dozvole i izvori" android:background="@drawable/bg_secondary"
-                android:textColor="@color/text_primary" />
-            <TextView android:id="@+id/sleepDetails" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="13sp"
-                android:textColor="@color/text_secondary" android:text="Učitaj završenu sesiju sna. Podaci se ne čuvaju." />
-            <rs.snoreguard.mvp.SleepTimelineView android:id="@+id/sleepTimeline"
-                android:layout_width="match_parent" android:layout_height="240dp" android:visibility="gone"
-                android:contentDescription="Faze sna i vremenske oznake detektovanih hrkanja i poslatih obaveštenja" />
-            <LinearLayout android:id="@+id/sleepInsightsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hrkanje i alarmi po fazama" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
-                <TextView android:id="@+id/sleepInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
-                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepPhaseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Smirivanje nakon alarma po fazi" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
-                <TextView android:id="@+id/sleepResponseSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
-                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepResponseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ovo je vremenska povezanost, ne dokaz efekta alarma, buđenja ili medicinski nalaz. Podaci sna ne ulaze u backup." android:textSize="12sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+            <LinearLayout android:id="@+id/selectedNightCard" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical" android:visibility="gone">
+                <rs.snoreguard.mvp.NightScoreView android:id="@+id/selectedNightScore" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                    android:text="Tok noći" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                    android:text="Koliko često je hrkanje detektovano u svakih 10 minuta. Tačke iznad su vibracije." android:textSize="13sp" android:textColor="@color/text_secondary"/>
+                <rs.snoreguard.mvp.NightFlowChartView android:id="@+id/selectedNightFlow" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
             </LinearLayout>
-        </LinearLayout>
-        </LinearLayout>
-        <Button android:id="@+id/hourlyToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Hrkanje po satima  +"/>
-        <LinearLayout android:id="@+id/hourlyPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="Hrkanje po satima" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="16dp"
-            android:orientation="vertical">
-            <TextView android:id="@+id/hourlyDetails" android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Satna statistika dostupna nakon nove sesije."
-                android:textColor="@color/text_secondary" android:textSize="13sp" />
-            <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/hourlyChart"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:contentDescription="Grafikon hrkanja od 22 do 08 časova" />
-        </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                    <Button android:id="@+id/selectedNightClipsButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+                         android:text="Preslušaj snimke" android:textAllCaps="false" android:textSize="15sp"
+                        android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/doctorPdfButton" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="8dp"
+                    android:layout_height="wrap_content" android:minHeight="50dp" 
+                    android:text="Izveštaj za lekara (PDF)" android:textAllCaps="false"
+                    android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+            </LinearLayout>
+            <Button android:id="@+id/nightDetailsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+                android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false"
+                android:textSize="15sp" android:text="Detalji noći  +" />
+            <LinearLayout android:id="@+id/nightDetailsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card" android:padding="16dp" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Najduže epizode" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <rs.snoreguard.mvp.EpisodesView android:id="@+id/selectedNightEpisodes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                        android:text="Pun krug: smirila vibracija · prazan: nastavilo · siv: bez vibracije" android:textSize="12sp" android:textColor="@color/text_secondary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                        android:text="Vreme do tišine posle vibracije" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <rs.snoreguard.mvp.ReactionStripView android:id="@+id/selectedNightReaction" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                        android:text="Pauze posle hrkanja" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:id="@+id/selectedNightPausesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                        android:textSize="14sp" android:textColor="@color/text_primary"/>
+                    <rs.snoreguard.mvp.PauseStripView android:id="@+id/selectedNightPauses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                        android:text="Tišina od 10 s i duže odmah posle hrkanja, koja se završi hrkom, uzdahom ili glasnim zvukom. Ovo nije dijagnoza. Ako ih često vidiš, pokaži izveštaj lekaru."
+                        android:textSize="12sp" android:textColor="@color/text_secondary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                        android:text="Šta je bilo drugačije te noći?" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <LinearLayout android:id="@+id/selectedNightFactors" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/sleepPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp" android:background="@drawable/bg_card"
+                    android:padding="16dp" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="Faze sna iz Health Connect-a" android:textStyle="bold"
+                        android:textColor="@color/text_primary" android:textSize="17sp" />
+                    <Button android:id="@+id/readSleepButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:minHeight="50dp" android:layout_marginTop="8dp" android:textAllCaps="false"
+                        android:text="Učitaj san iz Health Connect" android:background="@drawable/bg_primary"
+                        android:textColor="@color/button_text" />
+                    <Button android:id="@+id/manageSleepButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="6dp" android:textAllCaps="false"
+                        android:text="Health Connect – dozvole i izvori" android:background="@drawable/bg_secondary"
+                        android:textColor="@color/text_primary" />
+                    <TextView android:id="@+id/sleepDetails" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="13sp"
+                        android:textColor="@color/text_secondary" android:text="Učitaj završenu sesiju sna. Podaci se ne čuvaju." />
+                    <rs.snoreguard.mvp.SleepTimelineView android:id="@+id/sleepTimeline"
+                        android:layout_width="match_parent" android:layout_height="240dp" android:visibility="gone"
+                        android:contentDescription="Faze sna i vremenske oznake detektovanih hrkanja i poslatih obaveštenja" />
+                    <LinearLayout android:id="@+id/sleepInsightsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hrkanje i alarmi po fazama" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+                        <TextView android:id="@+id/sleepInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                        <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepPhaseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Smirivanje nakon alarma po fazi" android:textStyle="bold" android:textSize="18sp" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+                        <TextView android:id="@+id/sleepResponseSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                        <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/sleepResponseRows" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ovo je vremenska povezanost, ne dokaz efekta alarma, buđenja ili medicinski nalaz. Podaci sna ne ulaze u backup." android:textSize="12sp" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    </LinearLayout>
+                </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/hourlyPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp" android:text="Hrkanje po satima" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="16dp"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/hourlyDetails" android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Satna statistika dostupna nakon nove sesije."
+                        android:textColor="@color/text_secondary" android:textSize="13sp" />
+                    <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/hourlyChart"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:contentDescription="Grafikon hrkanja od 22 do 08 časova" />
+                </LinearLayout>
 
-        </LinearLayout>
-        <Button android:id="@+id/trendsToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Trendovi 7 / 30 dana  +"/>
-        <LinearLayout android:id="@+id/trendsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="Trendovi" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="9dp" android:orientation="vertical">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp">
-            <TextView android:id="@+id/comparisonDetails" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="Još nema dovoljno podataka za poređenje."
-                android:textColor="@color/text_secondary" android:textSize="13sp" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
-                <Button android:id="@+id/trend7" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="7 dana" android:textAllCaps="false" />
-                <Button android:id="@+id/trend30" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginStart="8dp" android:text="30 dana" android:textAllCaps="false" />
-            </LinearLayout>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Skor kroz noći" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:id="@+id/scoreTrendSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary"/>
-                <rs.snoreguard.mvp.ScoreTrendView android:id="@+id/scoreTrend" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"/>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kalendar noći" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Skor svake noći u poslednjih 5 nedelja. Prazno polje: bez praćenja."/>
-                <rs.snoreguard.mvp.CalendarHeatView android:id="@+id/calendarHeat" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Po danima u nedelji" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Prosečan skor za svaki dan, kad dan ima bar 2 noći."/>
-                <rs.snoreguard.mvp.WeekdayBarsView android:id="@+id/weekdayBars" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Šta menja tvoje hrkanje" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary"
-                    android:text="Prosečan skor označenih noći sa i bez faktora. Poređenje tvojih noći, ne dokaz uzroka."/>
-                <rs.snoreguard.mvp.FactorComparisonView android:id="@+id/factorComparison" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Koliko vibracija pomaže" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:id="@+id/watchEffectPeriod" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text=""/>
-                <rs.snoreguard.mvp.WatchEffectView android:id="@+id/watchEffect" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Noći × sati" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Kada u noći hrkanje najčešće počinje, poslednjih 14 noći. Desno: broj serija vibracija."/>
-                <rs.snoreguard.mvp.NightHourHeatmapView android:id="@+id/nightHourHeatmap" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/advancedTrendsCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Reakcija na alarm" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="0dp"/>
-            <TextView android:id="@+id/alarmInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="16sp" android:lineSpacingExtra="6dp" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Poređenje režima alarma" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="14dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ista osetljivost; rezultati mogu zavisiti od uslova noći, podešavanja i broja serija." android:textColor="@color/text_secondary" android:textSize="13sp"/>
-            <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/alarmModeComparison" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/adaptiveTrendsCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Adaptivni AI" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-            <TextView android:id="@+id/adaptiveInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="14sp" android:lineSpacingExtra="4dp" android:layout_marginTop="8dp"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hrkanje po danima" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
-            <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/comparisonChart"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:contentDescription="Grafikon događaja po analiziranom satu za uporedive noći" />
+                </LinearLayout>
+                <rs.snoreguard.mvp.StatsDashboardView android:id="@+id/statsDashboard"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" />
+                <LinearLayout android:id="@+id/reliabilityPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView android:id="@+id/selectedReliability" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="14sp" android:background="@drawable/bg_card" android:padding="16dp"/>
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
-        </LinearLayout>
-        <Button android:id="@+id/historyToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Istorija sesija  +"/>
-        <LinearLayout android:id="@+id/historyPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="Prethodne noći" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
-        <TextView android:id="@+id/historyText" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
-            android:text="Još nema sačuvanih sesija." android:textColor="@color/text_secondary" android:textSize="14sp" />
+        <LinearLayout android:id="@+id/reportTrendsSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:id="@+id/trendsPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="26dp" android:text="Trendovi" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="9dp" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp">
+                <TextView android:id="@+id/comparisonDetails" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="Još nema dovoljno podataka za poređenje."
+                    android:textColor="@color/text_secondary" android:textSize="13sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                    <Button android:id="@+id/trend7" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="7 dana" android:textAllCaps="false" />
+                    <Button android:id="@+id/trend30" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginStart="8dp" android:text="30 dana" android:textAllCaps="false" />
+                </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Skor kroz noći" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:id="@+id/scoreTrendSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary"/>
+                    <rs.snoreguard.mvp.ScoreTrendView android:id="@+id/scoreTrend" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kalendar noći" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Skor svake noći u poslednjih 5 nedelja. Prazno polje: bez praćenja."/>
+                    <rs.snoreguard.mvp.CalendarHeatView android:id="@+id/calendarHeat" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:id="@+id/weekdayTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Po danima u nedelji" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:id="@+id/weekdayNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Prosečan skor za svaki dan, kad dan ima bar 2 noći."/>
+                    <rs.snoreguard.mvp.WeekdayBarsView android:id="@+id/weekdayBars" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Šta menja tvoje hrkanje" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary"
+                        android:text="Prosečan skor označenih noći sa i bez faktora. Poređenje tvojih noći, ne dokaz uzroka."/>
+                    <rs.snoreguard.mvp.FactorComparisonView android:id="@+id/factorComparison" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Koliko vibracija pomaže" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:id="@+id/watchEffectPeriod" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text=""/>
+                    <rs.snoreguard.mvp.WatchEffectView android:id="@+id/watchEffect" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/heatmapCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                    <TextView android:id="@+id/heatmapTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Noći × sati" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:text="Kada u noći hrkanje najčešće počinje, poslednjih 14 noći. Desno: broj serija vibracija."/>
+                    <rs.snoreguard.mvp.NightHourHeatmapView android:id="@+id/nightHourHeatmap" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/advancedTrendsCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Reakcija na alarm" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="0dp"/>
+                <TextView android:id="@+id/alarmInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="16sp" android:lineSpacingExtra="6dp" android:layout_marginTop="8dp"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Poređenje režima alarma" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="14dp"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ista osetljivost; rezultati mogu zavisiti od uslova noći, podešavanja i broja serija." android:textColor="@color/text_secondary" android:textSize="13sp"/>
+                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/alarmModeComparison" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/adaptiveTrendsCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/bg_card" android:padding="16dp" android:layout_marginTop="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Adaptivni AI" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+                <TextView android:id="@+id/adaptiveInsightsSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="14sp" android:lineSpacingExtra="4dp" android:layout_marginTop="8dp"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hrkanje po danima" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary" android:layout_marginTop="16dp"/>
+                <rs.snoreguard.mvp.AnalyticsRowsView android:id="@+id/comparisonChart"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:contentDescription="Grafikon događaja po analiziranom satu za uporedive noći" />
+                </LinearLayout>
+            </LinearLayout>
+            </LinearLayout>
+            <Button android:id="@+id/historyToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:background="@drawable/bg_secondary" android:textColor="@color/text_primary" android:textAllCaps="false" android:text="Istorija sesija  +"/>
+            <LinearLayout android:id="@+id/historyPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="26dp" android:text="Prethodne noći" android:fontFamily="@font/nunito_bold" android:textSize="17sp" android:textColor="@color/text_primary" />
+            <TextView android:id="@+id/historyText" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:padding="18dp"
+                android:text="Još nema sačuvanih sesija." android:textColor="@color/text_secondary" android:textSize="14sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:id="@+id/pageClips" android:layout_width="match_parent" android:layout_height="wrap_content"
