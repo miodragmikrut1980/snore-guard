@@ -325,7 +325,7 @@
             android:textColor="@color/text_primary" android:textSize="23sp" />
 
         <TextView android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="26dp" android:text="Zvučni snimci za lekara"
+            android:layout_marginTop="26dp" android:text="Snimci hrkanja"
             android:fontFamily="@font/nunito_bold"
             android:textSize="17sp" android:textColor="@color/text_primary" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -406,7 +406,7 @@
             android:background="@drawable/bg_secondary" />
 
         <Button android:id="@+id/testBurstButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
-            android:layout_marginTop="8dp" android:text="Test jačeg alarma ×3 (32 sekunde)"
+            android:layout_marginTop="8dp" android:text="Isprobaj vibraciju na satu"
             android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/text_primary"
             android:background="@drawable/bg_secondary" />
         <TextView android:id="@+id/testBurstStatus" android:layout_width="match_parent"
@@ -483,7 +483,7 @@
             <TextView android:id="@+id/alarmHint" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp" android:textSize="13sp" android:textColor="@color/text_secondary" />
             <Button android:id="@+id/tryOnWatchButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
-                android:layout_marginTop="10dp" android:text="Isprobaj na satu" android:textAllCaps="false"
+                android:layout_marginTop="10dp" android:text="Isprobaj vibraciju na satu" android:textAllCaps="false"
                 android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
             <Switch android:id="@+id/phoneVibrationSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
                 android:layout_marginTop="14dp" android:text="Vibracija i na telefonu" android:textColor="@color/text_primary"

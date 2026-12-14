@@ -496,7 +496,14 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.watchChoiceButton).text = "Sat: ${profile?.label ?: "izaberi"}"
         findViewById<TextView>(R.id.watchChoiceNote).text = if (profile == null)
             "Izaberi sat ili narukvicu da dobiješ pravo uputstvo. SnoreGuard šalje obaveštenje, a aplikacija sata odlučuje da li sat vibrira."
-            else "${profile.companionApp.replaceFirstChar { it.uppercase() }} · ${profile.statusNote}. ${profile.tip}"
+            else {
+                val status = when {
+                    settings.watchConfirmed(System.currentTimeMillis()) -> "proba na tvom satu je potvrđena"
+                    profile.confirmed -> "proveren na pravim noćima"
+                    else -> "još nije proveren — isprobaj vibraciju ispod"
+                }
+                "${profile.companionApp.replaceFirstChar { it.uppercase() }} · $status. ${profile.tip}"
+            }
     }
 
     private fun chooseWatch() {
@@ -1080,6 +1087,7 @@ class MainActivity : Activity() {
         }
         listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
             R.id.statsDashboard, R.id.reliabilityPanel, R.id.hourlyPanel, R.id.comparisonDetails,
+            R.id.testButton, R.id.confirmWatchButton,
             R.id.weekdayCard, R.id.heatmapCard, R.id.historyToggle,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
             R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
@@ -1897,56 +1905,59 @@ class MainActivity : Activity() {
             "Sačuvano: ${clips.size} WAV snimaka. " +
                 "Preslušavanje i ocenjivanje su opcioni."
         }
-        clipCountText.append("\n\nDijagnostika čuvanja (kumulativno, ne samo poslednja noć):\n" + clipStore.captureDiagnostics())
-        val signature = settings.adaptiveDetection.toString() + "|" + clipFilter + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
+        if (settings.advancedMode) clipCountText.append("\n\nDijagnostika čuvanja (kumulativno, ne samo poslednja noć):\n" + clipStore.captureDiagnostics())
+        val signature = settings.adaptiveDetection.toString() + "|" + settings.advancedMode + "|" + clipFilter + "|" + clips.joinToString("|") { it.filename + ":" + it.label.name + ":" + it.note + ":" + it.falseSource.name }
         if (signature == lastClipSignature) return
         lastClipSignature = signature
         clipList.removeAllViews()
         val positives = clips.count { it.label == ClipLabel.SNORE }
         val negatives = clips.count { it.label == ClipLabel.FALSE_ALARM }
         clipList.addView(TextView(this).apply {
-            text = "Snimci za slušanje\nOcenjivanje je opciono. Ne moraš da proveravaš svaki snimak. Ocene služe samo za personalizaciju detekcije."
+            text = "Preslušaj šta je SnoreGuard čuo. Ocena je opciona i pomaže da detekcija bude tačnija."
             textSize = 15f
             setTextColor(getColor(R.color.text_primary))
         })
-        clipList.addView(TextView(this).apply {
-            text = "Personal AI · eksperimentalna personalizacija\n" +
-                "Status: ${if (settings.adaptiveDetection) "Uključeno" else "Isključeno"}\n" +
-                "Ocenjeno: ${positives + negatives} / ${clips.size} • Neocenjeno: ${clips.size - positives - negatives}\n" +
-                "Hrkanje: $positives • Lažni alarmi: $negatives\n" +
-                "Kandidati za učenje: najviše ${minOf(12, positives) + minOf(12, negatives)} (pre provere kvaliteta i duplikata).\n" +
-                "Potrebna su najmanje 2 slična ocenjena snimka; sličan snimak sa suprotnom ocenom sprečava izmenu. Izmene važe od sledećeg pokretanja."
-            setTextColor(getColor(R.color.text_primary))
-        })
-        clipList.addView(Button(this).apply {
-            isAllCaps = false
-            text = if (settings.adaptiveDetection) "Isključi adaptivnu detekciju" else "Uključi adaptivnu detekciju"
-            setOnClickListener {
-                settings.adaptiveDetection = !settings.adaptiveDetection
-                lastClipSignature = ""
-                showSavedClips()
-            }
-        })
-        clipList.addView(Button(this).apply {
-            isAllCaps = false
-            text = "Proveri Personal AI"
-            setTextColor(getColor(R.color.button_text))
-            setBackgroundResource(R.drawable.bg_primary)
-            setOnClickListener { evaluatePersonalAi() }
-        })
-        clipList.addView(Button(this).apply {
-            isAllCaps = false
-            text = "Resetuj naučene ocene"
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("Reset ocena")
-                    .setMessage("Sve ocene postaju neocenjene. WAV snimci i beleške ostaju. Promena važi od sledećeg pokretanja.")
-                    .setNegativeButton("Otkaži", null)
-                    .setPositiveButton("Resetuj") { _, _ ->
-                        if (clipStore.clearReviews()) { lastClipSignature = ""; showSavedClips() }
-                        else toast("Reset nije uspeo.")
-                    }.show()
-            }
-        })
+        // Learning from reviews is an expert tool; simple mode only lists recordings.
+        if (settings.advancedMode) {
+            clipList.addView(TextView(this).apply {
+                text = "Personal AI · eksperimentalna personalizacija\n" +
+                    "Status: ${if (settings.adaptiveDetection) "Uključeno" else "Isključeno"}\n" +
+                    "Ocenjeno: ${positives + negatives} / ${clips.size} • Neocenjeno: ${clips.size - positives - negatives}\n" +
+                    "Hrkanje: $positives • Lažni alarmi: $negatives\n" +
+                    "Kandidati za učenje: najviše ${minOf(12, positives) + minOf(12, negatives)} (pre provere kvaliteta i duplikata).\n" +
+                    "Potrebna su najmanje 2 slična ocenjena snimka; sličan snimak sa suprotnom ocenom sprečava izmenu. Izmene važe od sledećeg pokretanja."
+                setTextColor(getColor(R.color.text_primary))
+            })
+            clipList.addView(Button(this).apply {
+                isAllCaps = false
+                text = if (settings.adaptiveDetection) "Isključi adaptivnu detekciju" else "Uključi adaptivnu detekciju"
+                setOnClickListener {
+                    settings.adaptiveDetection = !settings.adaptiveDetection
+                    lastClipSignature = ""
+                    showSavedClips()
+                }
+            })
+            clipList.addView(Button(this).apply {
+                isAllCaps = false
+                text = "Proveri Personal AI"
+                setTextColor(getColor(R.color.button_text))
+                setBackgroundResource(R.drawable.bg_primary)
+                setOnClickListener { evaluatePersonalAi() }
+            })
+            clipList.addView(Button(this).apply {
+                isAllCaps = false
+                text = "Resetuj naučene ocene"
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Reset ocena")
+                        .setMessage("Sve ocene postaju neocenjene. WAV snimci i beleške ostaju. Promena važi od sledećeg pokretanja.")
+                        .setNegativeButton("Otkaži", null)
+                        .setPositiveButton("Resetuj") { _, _ ->
+                            if (clipStore.clearReviews()) { lastClipSignature = ""; showSavedClips() }
+                            else toast("Reset nije uspeo.")
+                        }.show()
+                }
+            })
+        }
         val sources = clips.filter { it.label == ClipLabel.FALSE_ALARM }.groupingBy { it.falseSource }.eachCount()
         if (sources.isNotEmpty()) clipList.addView(TextView(this).apply {
             text = "Uzroci lažnih alarma (tvoje ocene)\n" +
@@ -2359,6 +2370,8 @@ class MainActivity : Activity() {
                         watchTestCompletedAt=System.currentTimeMillis()
                         testBurst.isEnabled = true
                         refreshReadiness()
+                        // Ask right away, while the user still remembers what the watch did.
+                        handler.postDelayed({ if (!isFinishing && !isDestroyed) confirmWatchTest() }, 3_000L)
                     }
                 } catch (e: Exception) {
                     testBurst.isEnabled = true
@@ -2487,7 +2500,7 @@ class MainActivity : Activity() {
             }
         findViewById<Button>(R.id.tryOnWatchButton).setOnClickListener {
             findViewById<Button>(R.id.testBurstButton).performClick()
-            Toast.makeText(this, "Šaljem probnu vibraciju na sat. Ostavi aplikaciju otvorenu.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Šaljem probnu vibraciju na sat. Ostavi aplikaciju otvorenu; posle probe pitaću te da li je sat zavibrirao.", Toast.LENGTH_LONG).show()
         }
         renderSegments()
     }
@@ -2562,16 +2575,21 @@ class MainActivity : Activity() {
             now-watchTestCompletedAt > 10*60*1000L) {
             toast("Najpre završi novi test alarma."); return
         }
-        AlertDialog.Builder(this).setTitle("Da li je sat vibrirao pri svakoj poruci?")
-            .setMessage("Potvrdi samo ono što si zaista osetio na satu. Ovo nije automatska potvrda isporuke.")
-            .setNegativeButton("Ne / nisam siguran") { _,_ ->
-                settings.clearWatchConfirmation(); refreshReadiness()
-            }.setPositiveButton("Da, svaka") { _,_ ->
+        val steps = settings.alarmPlan.steps
+        AlertDialog.Builder(this).setTitle("Da li je sat zavibrirao?")
+            .setMessage(if (steps == 1) "SnoreGuard je poslao 1 vibraciju. Potvrdi samo ono što si osetio na satu."
+                else "SnoreGuard je poslao $steps vibracije. Odgovori „Da“ samo ako je sat zavibrirao svaki put.")
+            .setNegativeButton("Ne") { _,_ ->
+                settings.clearWatchConfirmation(); refreshReadiness(); updateWatchChoice()
+                toast(settings.watch.tip)
+            }.setNeutralButton("Nisam siguran") { _,_ ->
+                settings.clearWatchConfirmation(); refreshReadiness(); updateWatchChoice()
+            }.setPositiveButton("Da") { _,_ ->
                 if (fingerprint == ProductionReadiness.alarmFingerprint(settings.alarmPlan,settings.phoneVibration)) {
                     settings.confirmWatch(System.currentTimeMillis(),fingerprint)
                     watchTestCompletedFingerprint=null
                 }
-                refreshReadiness()
+                refreshReadiness(); updateWatchChoice()
             }.show()
     }
 
