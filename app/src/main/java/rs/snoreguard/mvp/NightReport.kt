@@ -63,9 +63,7 @@ object NightReport {
                     val pauses = item.optJSONArray(SessionStore.PAUSES)
                     val rows = (0 until (pauses?.length() ?: 0)).mapNotNull { pauses?.optJSONArray(it) }
                     val count = item.optInt(SessionStore.PAUSE_COUNT)
-                    line("Tihe pauze od 10 s i duže posle hrkanja: " + count +
-                        (rows.maxOfOrNull { it.optInt(1) }?.let { " | najduža " + it + " s" } ?: "") +
-                        (result?.takeIf { it.analysedHours > 0 }?.let { " | " + decimal(count / it.analysedHours) + " na analizirani sat" } ?: ""))
+                    line("Tihi razmaci posle hrkanja (10 s i duže): " + NightSummary.quietGaps(count, rows.maxOfOrNull { it.optInt(1) }))
                     if (rows.isNotEmpty()) {
                         val time = SimpleDateFormat("HH:mm", Locale.ROOT)
                         rows.take(16).chunked(8).forEach { chunk ->

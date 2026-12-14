@@ -1,3 +1,11 @@
+## v1.0.0-rc.32 — The night report answers three questions
+
+- Three short numbers under the score: snoring time with its share of the night (3% × 4 = score 12), vibrations sent, and how many helped.
+- "Šta znači skor?" explains the score, its bands and that it is not a medical device.
+- A quiet night (score 0–5) shows a calm green ring and "Skoro bez hrkanja — odlična noć".
+- New "Vibracija je pomogla 5 od 6 puta" card right under the score, with dots and "Hrkanje je obično prestalo za 12 s." ("medijana" now reads "obično" everywhere).
+- "Pauze posle hrkanja" are now "Tihi razmaci posle hrkanja", shown as count and longest gap only, with no per-hour rate, in the app and the PDF.
+
 ## v1.0.0-rc.31 — One number, honest words
 
 - One 0–100 number everywhere: the doctor PDF and the advanced view now show the same "Skor hrkanja" as the app (it was 40 in the app and 10 in the PDF for the same night), plus the raw share as a percentage and a one-line formula.

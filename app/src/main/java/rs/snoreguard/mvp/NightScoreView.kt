@@ -53,7 +53,9 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
         fill.style = Paint.Style.STROKE
         fill.strokeWidth = stroke
         fill.strokeCap = Paint.Cap.BUTT
-        fill.color = context.getColor(R.color.chart_band0)
+        // A quiet night reads as success: a calm green ring instead of an almost empty one.
+        val quiet = score?.let { it <= 5 } == true
+        fill.color = if (quiet) (context.getColor(R.color.chart_ok) and 0x00FFFFFF) or 0x40000000 else context.getColor(R.color.chart_band0)
         canvas.drawArc(oval, 180f, 180f, false, fill)
         score?.let { value ->
             val cuts = floatArrayOf(0f, 25f, 60f, 100f)
@@ -73,7 +75,7 @@ class NightScoreView @JvmOverloads constructor(context: Context, attrs: Attribut
             fill.style = Paint.Style.FILL
             fill.color = context.getColor(R.color.card)
             canvas.drawCircle(px, py, stroke / 2 + 2 * d, fill)
-            fill.color = context.getColor(R.color.primary)
+            fill.color = context.getColor(if (quiet) R.color.chart_ok else R.color.primary)
             canvas.drawCircle(px, py, stroke / 2 - 3 * d, fill)
         }
         fill.style = Paint.Style.FILL

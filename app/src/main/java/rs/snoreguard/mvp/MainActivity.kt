@@ -372,6 +372,7 @@ class MainActivity : Activity() {
             selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        findViewById<Button>(R.id.scoreHelpButton).setOnClickListener { showScoreHelp() }
         reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
         findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }
         findViewById<Button>(R.id.reportTrendsTab).setOnClickListener { showReportSegment(1) }
@@ -514,6 +515,18 @@ class MainActivity : Activity() {
                 refresh()
             }
             .setNegativeButton("Otkaži", null)
+            .show()
+    }
+
+    private fun showScoreHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("Šta znači skor hrkanja?")
+            .setMessage("Skor pokazuje koliki deo noći je SnoreGuard čuo hrkanje. 0 znači da hrkanja skoro nije bilo, " +
+                "a 100 da je hrkanje trajalo četvrtinu noći ili duže. Skor ne meri jačinu zvuka. Manje je bolje.\n\n" +
+                "0–5 skoro bez hrkanja · 6–25 malo · 26–60 umereno · 61–100 mnogo\n\n" +
+                "Noći se razlikuju (alkohol, prehlada, položaj). Prati prosek poslednjih 7 noći.\n\n" +
+                "SnoreGuard nije medicinski uređaj i ne postavlja dijagnozu. Ako se često budiš umoran ili te hrkanje brine, razgovaraj sa lekarom.")
+            .setPositiveButton("Razumem", null)
             .show()
     }
 
@@ -788,7 +801,16 @@ class MainActivity : Activity() {
             findViewById<TextView>(R.id.lastNightText).text = sentences
             return
         }
-        findViewById<NightScoreView>(scoreId).show(score, "", emptyList())
+        findViewById<NightScoreView>(scoreId).show(score, "", NightSummary.scoreStats(snoreSeconds, metrics?.positivePercent,
+            item.optInt("alerts"), response?.settled ?: 0, response?.assessed ?: 0))
+        val vibration = NightSummary.vibrationCard(response?.settled ?: 0, response?.assessed ?: 0,
+            response?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } })
+        findViewById<android.view.View>(R.id.vibrationCard).visibility = if (vibration == null) android.view.View.GONE else android.view.View.VISIBLE
+        vibration?.let {
+            findViewById<TextView>(R.id.vibrationTitle).text = it.title
+            findViewById<TextView>(R.id.vibrationDots).text = it.dots
+            findViewById<TextView>(R.id.vibrationDetail).apply { text = it.detail; visibility = if (it.detail.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE }
+        }
         findViewById<TextView>(R.id.selectedNightText).text = sentences
         val offsets = if (item.has("eventOffsetsV1"))
             SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
@@ -815,7 +837,7 @@ class MainActivity : Activity() {
         val pauseSummary = findViewById<TextView>(R.id.selectedNightPausesSummary)
         val pauseStrip = findViewById<PauseStripView>(R.id.selectedNightPauses)
         if (!item.has(SessionStore.PAUSE_COUNT)) {
-            pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
+            pauseSummary.text = "Ova noć je snimljena pre nego što su tihi razmaci počeli da se prate."
             pauseStrip.show(emptyList(), start, end)
         } else {
             val list = item.optJSONArray(SessionStore.PAUSES)
@@ -823,11 +845,7 @@ class MainActivity : Activity() {
                 PauseStripView.Mark(((it.optLong(0) * 1000.0) / (end - start).coerceAtLeast(1L)).toFloat().coerceIn(0f, 1f), it.optInt(1))
             }
             val count = item.optInt(SessionStore.PAUSE_COUNT)
-            val hours = metrics?.analysedHours ?: ((end - start) / 3_600_000.0)
-            pauseSummary.text = if (count == 0) "Nije bilo tihih pauza od 10 s i duže posle hrkanja." else
-                "$count pauza" +
-                (if (hours > 0.5) " · " + NightReport.decimal(count / hours) + " na sat" else "") +
-                (marks.maxOfOrNull { it.seconds }?.let { " · najduža $it s" } ?: "")
+            pauseSummary.text = NightSummary.quietGaps(count, marks.maxOfOrNull { it.seconds })
             pauseStrip.show(marks, start, end)
         }
         if (!item.optBoolean("isTest")) renderFactorChips(factorsId, item)
@@ -1231,7 +1249,7 @@ class MainActivity : Activity() {
             AlertResponseRecord.read(row)?.series.orEmpty().mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } } })
         findViewById<TextView>(R.id.watchEffectPeriod).text =
             "Poslednjih $trendDays dana · ${periodRows.size} noći" +
-            (periodMedian?.let { " · medijana do tišine $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
+            (periodMedian?.let { " · hrkanje obično prestane za $it s" } ?: "") + ". Povezanost u vremenu, ne dokaz uzroka."
         val shortDay = java.time.format.DateTimeFormatter.ofPattern("EEE d.", Locale.forLanguageTag("sr-Latn-RS"))
         val heatRows = history.filter { !it.optBoolean("isTest") }.sortedByDescending { it.optLong("start") }.take(14).map { row ->
             val hourly = row.optJSONObject("hourly")
