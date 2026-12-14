@@ -9,6 +9,14 @@ object ProductionReadiness {
         val blocked: Boolean get() = !microphone || !notifications || !channel
         val caution: Boolean get() = !batteryExempt || powerSave || dnd || !watchConfirmed
     }
+    /** Names exactly what keeps the night from being fully ready, so the warning is actionable. */
+    fun cautionReasons(check: Check): List<String> = buildList {
+        if (check.dnd) add("Ne uznemiravaj je uključen")
+        if (check.powerSave) add("štednja baterije je uključena")
+        if (!check.batteryExempt) add("baterija ograničava SnoreGuard")
+        if (!check.watchConfirmed) add("test vibracije sata nije potvrđen")
+    }
+
     fun alarmFingerprint(plan: AlarmPlan, phoneVibration: Boolean): String =
         "${plan.steps}:${plan.intervalSeconds}:${plan.cooldownSeconds}:${plan.progressive}:$phoneVibration"
     fun confirmationValid(now: Long, at: Long, stored: String?, current: String): Boolean =

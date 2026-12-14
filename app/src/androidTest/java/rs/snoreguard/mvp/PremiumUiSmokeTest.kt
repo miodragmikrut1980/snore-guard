@@ -17,23 +17,60 @@ class PremiumUiSmokeTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
-                assertEquals(View.GONE,activity.findViewById<View>(R.id.testsPanel).visibility)
-                activity.findViewById<Button>(R.id.testsToggle).performClick()
+                // Noć keeps only what is needed before sleep; details live in Reports.
+                assertEquals(0, countViews(activity.findViewById(R.id.pageMonitor), NightFlowChartView::class.java))
+                // The emulator has no nights, so the "Sinoć" card stays hidden.
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.lastNightCard).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.pageSetup).visibility)
+                activity.findViewById<View>(R.id.readyRow).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageSetup).visibility)
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
+                assertTrue(activity.findViewById<Button>(R.id.tabMonitor).isSelected)
+                // Opening Priprema runs the readiness check without an extra tap.
+                assertNotEquals("Proveri dozvole i režim štednje baterije pre spavanja.",
+                    activity.findViewById<android.widget.TextView>(R.id.readinessStatus).text.toString())
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageSetup).visibility)
+                activity.findViewById<Button>(R.id.setupBackButton).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
                 activity.findViewById<Button>(R.id.tabStats).performClick()
-                // Simple mode (default) shows trends directly; the toggle exists only in Advanced mode.
-                if (activity.findViewById<View>(R.id.trendsPanel).visibility != View.VISIBLE)
-                    activity.findViewById<Button>(R.id.trendsToggle).performClick()
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.trendsPanel).visibility)
+                // Reports open on one night; details stay folded until asked for.
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportNightSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsPanel).visibility)
+                assertEquals("Nema završene noći",activity.findViewById<android.widget.TextView>(R.id.nightTitle).text.toString())
+                // Without a night there is nothing to unfold or play.
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsToggle).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.nightDetailsPanel).visibility)
+                // Advanced mode on and off again must leave the extra trend charts hidden.
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
+                activity.findViewById<android.widget.Switch>(R.id.advancedModeSwitch).performClick()
+                activity.findViewById<Button>(R.id.reportTrendsTab).performClick()
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
+                assertEquals(View.GONE,activity.findViewById<View>(R.id.weekdayCard).visibility)
             }
             scenario.recreate()
             scenario.onActivity { activity ->
                 assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageStats).visibility)
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.trendsPanel).visibility)
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.reportTrendsSection).visibility)
                 activity.findViewById<Button>(R.id.tabClips).performClick()
                 assertEquals(5,activity.findViewById<Spinner>(R.id.clipFilter).count)
                 activity.findViewById<Button>(R.id.tabMonitor).performClick()
-                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.testsPanel).visibility)
+                assertEquals(View.VISIBLE,activity.findViewById<View>(R.id.pageMonitor).visibility)
+            }
+        }
+    }
+
+    @Test fun settingsPutWatchBeforeSensitivityAndRecording() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity -> activity.findViewById<Button>(R.id.tabSettings).performClick() }
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            scenario.onActivity { activity ->
+                fun y(id: Int): Int { val p = IntArray(2); activity.findViewById<View>(id).getLocationInWindow(p); return p[1] }
+                assertTrue(y(R.id.watchChoiceButton) < y(R.id.sensitivitySegments))
+                assertTrue(y(R.id.sensitivitySegments) < y(R.id.saveClipsSwitch))
             }
         }
     }
@@ -51,7 +88,8 @@ class PremiumUiSmokeTest {
                     for(i in tabs.indices) {
                         scenario.onActivity { activity ->
                             activity.findViewById<Button>(tabs[i]).performClick()
-                            assertTrue(activity.findViewById<Button>(tabs[i]).isSelected)
+                            // The hidden Snimci button belongs to Izveštaji, which stays highlighted.
+                            assertTrue(activity.findViewById<Button>(tabs[AppNavigation.highlightedTab(i)]).isSelected)
                             assertTrue(activity.findViewById<Button>(tabs[i]).compoundDrawables[1]!=null)
                             val scroll=activity.findViewById<android.widget.ScrollView>(R.id.pageScroll)
                             scroll.scrollTo(0,0)
@@ -101,4 +139,8 @@ class PremiumUiSmokeTest {
             }
         } finally { settings.appearance=previous }
     }
+
+    private fun countViews(root: View, type: Class<*>): Int =
+        (if (type.isInstance(root)) 1 else 0) + if (root is android.view.ViewGroup)
+            (0 until root.childCount).sumOf { countViews(root.getChildAt(it), type) } else 0
 }

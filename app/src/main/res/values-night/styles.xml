@@ -1,11 +1,17 @@
 <resources>
     <style name="Theme.SnoreGuard" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">@font/nunito</item>
+        <item name="android:buttonStyle">@style/SnoreGuard.Button</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:windowBackground">@color/background</item>
+    </style>
+    <!-- Flat buttons: the default Material press shadow is drawn as a hard edge under rounded shapes. -->
+    <style name="SnoreGuard.Button" parent="android:style/Widget.Material.Button">
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
     </style>
 </resources>

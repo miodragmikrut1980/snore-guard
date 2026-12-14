@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private var clipFilter = "all"
     private var cachedHistoryRaw: String? = null
     private var cachedHistoryRows: List<JSONObject> = emptyList()
-    private val tabScroll = IntArray(4)
+    private val tabScroll = IntArray(AppNavigation.PAGE_COUNT)
     private var navigationReady = false
     private var scrollGeneration = 0
     private var audioAnalysisBusy = false
@@ -114,9 +114,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, 3) ?: 0
+        currentTab = savedInstanceState?.getInt("tab", 0)?.coerceIn(0, AppNavigation.PAGE_COUNT - 1) ?: 0
         clipFilter = savedInstanceState?.getString("clipFilter") ?: "all"
-        savedInstanceState?.getIntArray("tabScroll")?.takeIf { it.size == 4 }?.copyInto(tabScroll)
+        savedInstanceState?.getIntArray("tabScroll")?.takeIf { it.size == AppNavigation.PAGE_COUNT }?.copyInto(tabScroll)
         selectedNightStart = savedInstanceState?.getLong("selectedStart", 0)?.takeIf { it > 0 }
         selectedNightEnd = savedInstanceState?.getLong("selectedEnd", 0)?.takeIf { it > 0 }
         val root = findViewById<android.view.View>(R.id.appRoot)
@@ -167,6 +167,8 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.versionText).text = "v$installedVersion · build $installedBuild"
         store = SessionStore(this)
         settings = Settings(this)
+        // Installs from before the watch choice were built and tested only with Huawei GT 2.
+        if (settings.watchProfile == null && store.historySnapshot().isNotEmpty()) settings.watchProfile = WatchProfile.HUAWEI
         clipStore = SnoreClipStore(this)
         if (!MonitorService.isActive) store.recoverInterrupted()
         AlertNotifier.ensureChannels(this)
@@ -313,9 +315,10 @@ class MainActivity : Activity() {
         setupProfileControls()
         findViewById<Button>(R.id.customAlarmButton).setOnClickListener { editAlarmPlan() }
         findViewById<Button>(R.id.readinessButton).setOnClickListener { refreshReadiness() }
-        findViewById<Button>(R.id.setupGuideButton).setOnClickListener { showSetupGuide() }
-        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { showSetupGuide() }
-        listOf(R.id.nightClipsButton, R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
+        findViewById<Button>(R.id.setupGuideOpenButton).setOnClickListener { showSetupGuide() }
+        findViewById<android.view.View>(R.id.readyRow).setOnClickListener { selectTab(AppNavigation.SETUP) }
+        findViewById<Button>(R.id.setupBackButton).setOnClickListener { selectTab(AppNavigation.NIGHT) }
+        listOf(R.id.selectedNightClipsButton, R.id.clipsBackButton).forEach { id ->
             findViewById<android.view.View>(id).setOnClickListener { selectTab(if (id == R.id.clipsBackButton) 1 else 2) }
         }
         findViewById<Button>(R.id.confirmWatchButton).setOnClickListener { confirmWatchTest() }
@@ -336,6 +339,8 @@ class MainActivity : Activity() {
         smart.isChecked = settings.smartFollowups
         smart.setOnCheckedChangeListener { _, checked -> settings.smartFollowups = checked }
 
+        findViewById<Button>(R.id.watchChoiceButton).setOnClickListener { chooseWatch() }
+        updateWatchChoice()
         val vibration = findViewById<Switch>(R.id.phoneVibrationSwitch)
         vibration.isChecked = settings.phoneVibration
         vibration.setOnCheckedChangeListener { _, checked ->
@@ -363,14 +368,14 @@ class MainActivity : Activity() {
         listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings).forEachIndexed { i, id ->
             findViewById<Button>(id).setOnClickListener { selectTab(i) }
         }
-        findViewById<Button>(R.id.openMorningStats).setOnClickListener {
+        findViewById<Button>(R.id.openLastNightButton).setOnClickListener {
             selectedNightStart = null; selectedNightEnd = null; tabScroll[1] = 0; selectTab(1)
         }
-        findViewById<Button>(R.id.latestNightButton).setOnClickListener {
-            selectedNightStart = null; selectedNightEnd = null; refresh()
-        }
-        findViewById<Button>(R.id.pickNightButton).setOnClickListener { pickNight() }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
+        reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
+        findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }
+        findViewById<Button>(R.id.reportTrendsTab).setOnClickListener { showReportSegment(1) }
+        showReportSegment(reportSegment, refreshAfter = false)
         findViewById<android.view.View>(R.id.prevNightButton).setOnClickListener { stepNight(1) }
         findViewById<android.view.View>(R.id.nextNightButton).setOnClickListener { stepNight(-1) }
         findViewById<Button>(R.id.readSleepButton).setOnClickListener { readSleep() }
@@ -390,6 +395,7 @@ class MainActivity : Activity() {
         outState.putString("clipFilter",clipFilter)
         tabScroll[currentTab] = findViewById<android.widget.ScrollView>(R.id.pageScroll).scrollY
         outState.putIntArray("tabScroll",tabScroll.copyOf())
+        outState.putInt("reportSegment", reportSegment)
         sectionStates.forEach { (id, value) -> outState.putBoolean("section$id",value) }
         outState.putInt("trendDays", trendDays)
         selectedNightStart?.let { outState.putLong("selectedStart", it) }
@@ -399,14 +405,9 @@ class MainActivity : Activity() {
 
     private fun setupPremiumControls(saved: Bundle?) {
         val sections = listOf(
-            Triple(R.id.testsToggle,R.id.testsPanel,"Testovi alarma i mikrofona"),
             Triple(R.id.diagnosticsToggle,R.id.diagnosticsPanel,"Tehnička dijagnostika"),
-            Triple(R.id.readinessToggle,R.id.readinessPanel,"Provera pre spavanja"),
-            Triple(R.id.sleepToggle,R.id.sleepPanel,"Faze sna · Health Connect"),
-            Triple(R.id.hourlyToggle,R.id.hourlyPanel,"Hrkanje po satima"),
-            Triple(R.id.trendsToggle,R.id.trendsPanel,"Trendovi 7 / 30 dana"),
+            Triple(R.id.nightDetailsToggle,R.id.nightDetailsPanel,"Detalji noći"),
             Triple(R.id.historyToggle,R.id.historyPanel,"Istorija sesija"),
-            Triple(R.id.reliabilityToggle,R.id.reliabilityPanel,"Pouzdanost izabrane noći"),
             Triple(R.id.clipToolsToggle,R.id.clipToolsPanel,"Izvoz i brisanje snimaka")
         )
         sections.forEach { (button,panel,title) ->
@@ -463,26 +464,76 @@ class MainActivity : Activity() {
     }
 
     // Below Android 13 the back key still arrives here.
-    @Deprecated("Activity back handling; clips return to Reports first")
+    @Deprecated("Activity back handling; subpages return to their parent first")
     override fun onBackPressed() {
-        if (currentTab == 2) selectTab(1) else @Suppress("DEPRECATION") super.onBackPressed()
+        AppNavigation.backTarget(currentTab)?.let { selectTab(it) } ?: @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    // Android 13+ (and always on 16 with targetSdk 36): claim back only while recordings are open,
+    // Android 13+ (and always on 16 with targetSdk 36): claim back only while a subpage is open,
     // so the system back gesture still leaves the app from the main tabs.
-    private var clipsBackCallback: android.window.OnBackInvokedCallback? = null
+    private var subpageBackCallback: android.window.OnBackInvokedCallback? = null
 
-    private fun updateClipsBackCallback() {
+    private fun updateSubpageBackCallback() {
         if (Build.VERSION.SDK_INT < 33) return
         val dispatcher = onBackInvokedDispatcher
-        if (currentTab == 2 && clipsBackCallback == null) {
-            clipsBackCallback = android.window.OnBackInvokedCallback { selectTab(1) }.also {
+        val onSubpage = AppNavigation.backTarget(currentTab) != null
+        if (onSubpage && subpageBackCallback == null) {
+            subpageBackCallback = android.window.OnBackInvokedCallback {
+                AppNavigation.backTarget(currentTab)?.let { selectTab(it) }
+            }.also {
                 dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
             }
-        } else if (currentTab != 2) {
-            clipsBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
-            clipsBackCallback = null
+        } else if (!onSubpage) {
+            subpageBackCallback?.let { dispatcher.unregisterOnBackInvokedCallback(it) }
+            subpageBackCallback = null
         }
+    }
+
+    private fun updateWatchChoice() {
+        val profile = settings.watchProfile
+        findViewById<Button>(R.id.watchChoiceButton).text = "Sat: ${profile?.label ?: "izaberi"}"
+        findViewById<TextView>(R.id.watchChoiceNote).text = if (profile == null)
+            "Izaberi sat ili narukvicu da dobiješ pravo uputstvo. SnoreGuard šalje obaveštenje, a aplikacija sata odlučuje da li sat vibrira."
+            else "${profile.companionApp.replaceFirstChar { it.uppercase() }} · ${profile.statusNote}. ${profile.tip}"
+    }
+
+    private fun chooseWatch() {
+        val profiles = WatchProfile.values()
+        val current = profiles.indexOf(settings.watchProfile)
+        AlertDialog.Builder(this)
+            .setTitle("Koji sat ili narukvicu koristiš?")
+            .setSingleChoiceItems(profiles.map { it.label }.toTypedArray(), current) { dialog, which ->
+                val picked = profiles[which]
+                if (picked != settings.watchProfile) {
+                    settings.watchProfile = picked
+                    // Vibration was confirmed for the old watch, not the new one.
+                    settings.clearWatchConfirmation()
+                }
+                dialog.dismiss()
+                updateWatchChoice()
+                refresh()
+            }
+            .setNegativeButton("Otkaži", null)
+            .show()
+    }
+
+    /** Izveštaji: 0 = one night, 1 = trends across nights. */
+    private var reportSegment = 0
+
+    private fun showReportSegment(segment: Int, refreshAfter: Boolean = true) {
+        reportSegment = segment
+        findViewById<android.view.View>(R.id.reportNightSection).visibility = if (segment == 0) android.view.View.VISIBLE else android.view.View.GONE
+        findViewById<android.view.View>(R.id.reportTrendsSection).visibility = if (segment == 1) android.view.View.VISIBLE else android.view.View.GONE
+        listOf(R.id.reportNightTab to 0, R.id.reportTrendsTab to 1).forEach { (id, value) ->
+            findViewById<Button>(id).apply {
+                val on = value == segment
+                setBackgroundResource(if (on) R.drawable.bg_primary else R.drawable.bg_secondary)
+                setTextColor(getColor(if (on) R.color.button_text else R.color.text_primary))
+                isSelected = on
+                contentDescription = text.toString() + if (on) ", izabrano" else ""
+            }
+        }
+        if (refreshAfter) refresh()
     }
 
     private fun selectTab(index: Int) {
@@ -492,15 +543,15 @@ class MainActivity : Activity() {
         if (index != 1) clearSleep()
         currentTab = index
         navigationReady = true
-        updateClipsBackCallback()
-        val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings)
+        updateSubpageBackCallback()
+        val pages = listOf(R.id.pageMonitor, R.id.pageStats, R.id.pageClips, R.id.pageSettings, R.id.pageSetup)
         val tabs = listOf(R.id.tabMonitor, R.id.tabStats, R.id.tabClips, R.id.tabSettings)
         pages.forEachIndexed { i, id -> findViewById<android.view.View>(id).visibility =
             if (i == index) android.view.View.VISIBLE else android.view.View.GONE }
         tabs.forEachIndexed { i, id ->
             findViewById<Button>(id).apply {
-                // Clips live under Reports: the Reports tab stays highlighted while they are open.
-                val on = i == index || (index == 2 && i == 1)
+                // Subpages keep their parent tab highlighted.
+                val on = i == AppNavigation.highlightedTab(index)
                 isSelected = on
                 setBackgroundResource(if (on) R.drawable.bg_nav_selected else R.drawable.bg_nav_unselected)
                 val tint=getColor(if (on) R.color.primary else R.color.nav_unselected)
@@ -606,44 +657,22 @@ class MainActivity : Activity() {
             (if (r.optBoolean("batteryExemptAtStart")) "da" else "ne") + " · štednja baterije: " +
             (if (r.optBoolean("powerSaveAtStart")) "uključena" else "isključena") + "\n" +
             "Završetak: " + stop.ifBlank { "sesija u toku" } +
-            "\nVibracija GT 2 nije potvrđena."
+            "\nVibracija sata nije potvrđena."
     }
 
     private fun showArchive(rows: List<JSONObject>, item: JSONObject?) {
         val latest = rows.firstOrNull()
         val metrics = latest?.let { NightReport.metrics(it) }
         val response = latest?.let { AlertResponseRecord.read(it) }
-        findViewById<TextView>(R.id.morningSummary).text = latest?.let {
-            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
-                "\nHrkanja i serije alarma nisu isto: jedna serija može obuhvatiti više hrkaja." +
-                "\nHrkaji tokom pauze su deo ukupnog broja, ne dodatni hrkaji. Crtica znači da podatak nije zabeležen."
-        } ?: "Još nema završene sesije."
-        findViewById<MorningOverviewView>(R.id.morningOverview).render(if(latest==null) emptyList() else listOf(
-            (latest?.optInt("episodes")?.toString() ?: "—") to
-                (if (latest?.optString("detectorVersion") == "breaths_v1") "Detektovani hrkaji" else "Detektovani događaji"),
-            (metrics?.let { NightReport.decimal(it.eventsPerHour) } ?: "—") to "Događaji po satu analize",
-            (latest?.let { if (it.has("alerts")) it.optInt("alerts").toString() else "—" } ?: "—") to "Ukupno serija alarma",
-            (response?.assessed?.toString() ?: "—") to "Procenjene serije alarma",
-            (latest?.let { if (it.has("cooldownEpisodesV1")) it.optInt("cooldownEpisodesV1").toString() else "—" } ?: "—") to "Hrkaji tokom pauze alarma",
-            (response?.settledPercent?.let { NightReport.decimal(it) + "%" } ?: "—") to "Smirivanje u prvih 30 s",
-            (response?.let { if (it.assessed > 0) NightReport.decimal(100.0 * it.quiet / it.assessed) + "%" else "—" } ?: "—") to "Bez povratka do 60 s",
-            (response?.timing?.let { val completed = it.returns + it.noReturn10m; if (completed > 0) NightReport.decimal(100.0 * it.noReturn10m / completed) + "%" else "—" } ?: "—") to "Bez povratka tokom 10 min",
-            (metrics?.coverage?.let { NightReport.decimal(it*100) + "%" } ?: "—") to "Pokrivenost analize",
-            (response?.let { if (it.assessed > 0) "${it.settled}/${it.assessed}" else "—" } ?: "—") to "Smirene serije / procenjene serije",
-            (response?.timing?.meanQuietSeconds?.let {
-                val seconds = kotlin.math.round(it).toLong()
-                "${seconds / 60}m ${seconds % 60}s"
-            } ?: "—") to "Prosečna tišina do izmerenog povratka"
-        ))
-        findViewById<Button>(R.id.openMorningStats).isEnabled = rows.isNotEmpty()
-        findViewById<TextView>(R.id.selectedNightSummary).text = item?.let {
-            dateFormat.format(Date(it.optLong("start"))) + " – " + dateFormat.format(Date(it.optLong("end"))) +
-                "\n" + alarmPlanLabel(it)
-        } ?: "Izaberi završenu sesiju."
         findViewById<TextView>(R.id.selectedReliability).text = item?.let { sessionSummary(it) } ?: "Nema podataka."
         renderNightNav(rows, item)
-        renderNightCard(R.id.nightCard, R.id.nightScore, R.id.nightFlow, R.id.nightFactors, latest, rows)
+        // Noć shows only last night's score; the full report is in Izveštaji.
+        renderNightCard(R.id.lastNightCard, R.id.nightScore, 0, 0, latest, rows)
         renderNightCard(R.id.selectedNightCard, R.id.selectedNightScore, R.id.selectedNightFlow, R.id.selectedNightFactors, item, rows)
+        // Without a selected night there is nothing to unfold; never show an older night's details.
+        val details = findViewById<android.view.View>(R.id.nightDetailsPanel)
+        findViewById<android.view.View>(R.id.nightDetailsToggle).visibility = if (item == null) android.view.View.GONE else android.view.View.VISIBLE
+        details.visibility = if (item != null && sectionStates[R.id.nightDetailsPanel] == true) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     /** Older = +1, newer = -1; history is sorted newest first. */
@@ -760,6 +789,7 @@ class MainActivity : Activity() {
             (snoreMinutes?.let { "$it min" } ?: "—") to "hrkanja (procena)",
             "${minutes / 60} h ${minutes % 60} min" to "praćenja",
             (response?.takeIf { it.assessed > 0 }?.let { "${it.settled} / ${it.assessed}" } ?: "—") to "vibracija pomoglo"))
+        if (cardId == R.id.lastNightCard) return
         val offsets = if (item.has("eventOffsetsV1"))
             SleepTimeline.parse(item.optString("eventOffsetsV1"), SleepTimeline.SNORE_LIMIT) else null
         val notifications = if (item.has("notificationOffsetsV1"))
@@ -777,14 +807,13 @@ class MainActivity : Activity() {
                     TrendCharts.endedByAlarm(e, start, response?.series))
             }
         }
-        findViewById<EpisodesView>(if (cardId == R.id.nightCard) R.id.nightEpisodes else R.id.selectedNightEpisodes).show(episodeItems)
-        val isLatestCard = cardId == R.id.nightCard
+        findViewById<EpisodesView>(R.id.selectedNightEpisodes).show(episodeItems)
         val reactionSeries = response?.series.orEmpty()
-        findViewById<ReactionStripView>(if (isLatestCard) R.id.nightReaction else R.id.selectedNightReaction).show(
+        findViewById<ReactionStripView>(R.id.selectedNightReaction).show(
             reactionSeries.mapNotNull { it.quietAfterMs?.let { ms -> kotlin.math.round(ms / 1000.0).toInt() } },
             reactionSeries.count { it.outcome == AlertResponseTracker.Outcome.CONTINUED })
-        val pauseSummary = findViewById<TextView>(if (isLatestCard) R.id.nightPausesSummary else R.id.selectedNightPausesSummary)
-        val pauseStrip = findViewById<PauseStripView>(if (isLatestCard) R.id.nightPauses else R.id.selectedNightPauses)
+        val pauseSummary = findViewById<TextView>(R.id.selectedNightPausesSummary)
+        val pauseStrip = findViewById<PauseStripView>(R.id.selectedNightPauses)
         if (!item.has(SessionStore.PAUSE_COUNT)) {
             pauseSummary.text = "Ova noć je snimljena pre nego što su pauze počele da se prate."
             pauseStrip.show(emptyList(), start, end)
@@ -865,7 +894,7 @@ class MainActivity : Activity() {
             }
             val manager = getSystemService(android.app.NotificationManager::class.java)
             if (!isTest && !AlertNotifier.canPostWatchAlert(this)) {
-                toast("Obaveštenja i kanal alarma moraju biti uključeni za GT 2.")
+                toast("Obaveštenja i kanal alarma moraju biti uključeni da bi sat vibrirao.")
                 return
             }
             try {
@@ -905,11 +934,6 @@ class MainActivity : Activity() {
     private fun refresh() {
         val running = MonitorService.isActive
         val testing = running && MonitorService.isTestSession
-        if (testing || (::manualBurst.isInitialized && manualBurst.isRunning)) {
-            sectionStates[R.id.testsPanel] = true
-            findViewById<android.view.View>(R.id.testsPanel).visibility = android.view.View.VISIBLE
-            findViewById<Button>(R.id.testsToggle).text = "Testovi alarma i mikrofona  −"
-        }
         startStop.text = if (running) "Zaustavi praćenje" else "Počni spavanje"
         renderHomeHeader()
         startStop.isEnabled = !fullBackupBusy
@@ -976,7 +1000,7 @@ class MainActivity : Activity() {
         if (currentTab == 1 && sectionStates[R.id.historyPanel] == true) showHistory(rows)
         if (currentTab == 0 || currentTab == 1) showArchive(rows, selected)
         if (currentTab == 1) {
-            if (sectionStates[R.id.hourlyPanel] == true || sectionStates[R.id.trendsPanel] == true) showCharts(selected, rows)
+            if (sectionStates[R.id.nightDetailsPanel] == true || reportSegment == 1) showCharts(selected, rows)
             showAdvancedAnalytics(selected, false)
             val key = selected?.let { it.optLong("start").toString() + ":" + it.optLong("end") }.orEmpty()
             if (key != sleepSelection || (Build.VERSION.SDK_INT >= 34 &&
@@ -986,7 +1010,7 @@ class MainActivity : Activity() {
             }
         }
         if (currentTab == 2) showSavedClips()
-        if (currentTab == 0) refreshReadiness()
+        if (currentTab == AppNavigation.NIGHT || currentTab == AppNavigation.SETUP) refreshReadiness()
         findViewById<Switch>(R.id.phoneVibrationSwitch).isEnabled = !manualBurst.isRunning
         test.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
         testBurst.isEnabled = !running && !fullBackupBusy && !audioAnalysisBusy && !manualBurst.isRunning
@@ -1017,27 +1041,20 @@ class MainActivity : Activity() {
         listOf(R.id.liveCard, R.id.statusLabel, R.id.globalStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(running || advanced)
         }
-        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.setupStatus, R.id.morningSummary, R.id.versionText,
-            R.id.pickNightButton, R.id.latestNightButton, R.id.selectedNightSummary, R.id.statsDashboard,
-            R.id.trendsToggle, R.id.comparisonDetails,
+        listOf(R.id.liveDescription, R.id.liveConfidence, R.id.versionText,
+            R.id.statsDashboard, R.id.reliabilityPanel, R.id.comparisonDetails,
+            R.id.weekdayCard, R.id.heatmapCard, R.id.historyToggle,
             R.id.sensitivityLabel, R.id.sensitivitySpinner, R.id.sensitivityNote, R.id.sensitivityTech1, R.id.sensitivityTech2,
             R.id.alarmModeLabel, R.id.alertModeSpinner, R.id.alarmModeNote, R.id.customAlarmButton, R.id.customAlarmSummary,
             R.id.alarmWindowNote, R.id.smartFollowupsSwitch, R.id.smartFollowupsNote,
             R.id.statsOnlyTitle, R.id.backupButton, R.id.restoreButton, R.id.exportCsvButton, R.id.exportStatus).forEach {
             findViewById<android.view.View>(it).visibility = show(advanced)
         }
-        if (!advanced && sectionStates[R.id.trendsPanel] != true) {
-            // Simple mode shows trends and factors directly instead of behind a toggle.
-            sectionStates[R.id.trendsPanel] = true
-            findViewById<android.view.View>(R.id.trendsPanel).visibility = android.view.View.VISIBLE
-            findViewById<Button>(R.id.trendsToggle).text = "Trendovi 7 / 30 dana   −"
-        }
         val shown = if (advanced) android.view.View.VISIBLE else android.view.View.GONE
-        listOf(R.id.diagnosticsToggle, R.id.reliabilityToggle, R.id.hourlyToggle,
-            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard, R.id.morningOverview).forEach { findViewById<android.view.View>(it).visibility = shown }
+        listOf(R.id.diagnosticsToggle,
+            R.id.advancedTrendsCard, R.id.adaptiveTrendsCard).forEach { findViewById<android.view.View>(it).visibility = shown }
         if (advanced) return
-        listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.reliabilityToggle to R.id.reliabilityPanel,
-            R.id.hourlyToggle to R.id.hourlyPanel).forEach { (toggleId, panelId) ->
+        listOf(R.id.diagnosticsToggle to R.id.diagnosticsPanel, R.id.historyToggle to R.id.historyPanel).forEach { (toggleId, panelId) ->
             if (sectionStates[panelId] == true) {
                 sectionStates[panelId] = false
                 findViewById<Button>(toggleId).apply { text = text.toString().replace("−", "+") }
@@ -1092,7 +1109,7 @@ class MainActivity : Activity() {
         val aiGaps = if (item.has("inferenceGaps5s")) {
             "Zastoji AI analize duži od 5 s: ${item.optInt("inferenceGaps5s")} • " +
                 "najduži razmak: ${item.optLong("maxInferenceGapMs") / 1000.0} s. " +
-                "To nije potvrda da je GT 2 vibrirao."
+                "To nije potvrda da je sat vibrirao."
         } else "Dijagnostika zastoja nije dostupna za ovu stariju sesiju."
         diagnostics.text = "Obrađeno prozora: $frames • bazni prag: ${"%.2f".format(Locale.US, threshold)}\n$aiGaps\n$freshness\n\n" +
             reliabilitySummary(item)
@@ -1100,7 +1117,7 @@ class MainActivity : Activity() {
 
     private fun showCharts(latest: JSONObject?, history: List<JSONObject>) {
         val zone = java.time.ZoneId.systemDefault()
-        if (sectionStates[R.id.hourlyPanel] == true) {
+        if (sectionStates[R.id.nightDetailsPanel] == true) {
         val start = latest?.optLong("start") ?: 0L
         val end = latest?.optLong("end") ?: 0L
         val hourly = latest?.optJSONObject("hourly")
@@ -1174,7 +1191,7 @@ class MainActivity : Activity() {
                 "Snimci su dostupni samo za sačuvane isečke. Reakcije su grupisane po satu početka alarma, ne po tačnom trenutku povratka; prikazane su samo zabeležene reakcije."
         }
 
-        if (sectionStates[R.id.trendsPanel] != true) return
+        if (reportSegment != 1) return
         val sensitivity = latest?.optString("sensitivity").orEmpty()
         val today = java.time.LocalDate.now(zone)
         val signature = history.joinToString("|") { "${it.optLong("start")}:${it.optLong("end")}:${it.optInt("episodes")}:${it.optInt("analysedFrames")}:${it.optString("sensitivity")}:${it.optString("alertMode")}:${it.opt("smartFollowups")}:${it.optJSONObject("alertResponse")}:${it.optJSONObject("adaptiveStats")}:${it.optJSONObject("alarmPlanV1")}:${it.optJSONArray(NightFactors.FIELD)}" } +
@@ -1524,7 +1541,7 @@ class MainActivity : Activity() {
             if (isDestroyed || isFinishing || generation != sleepGeneration || currentTab != 1 ||
                 checkSelfPermission("android.permission.health.READ_SLEEP") != PackageManager.PERMISSION_GRANTED) return@read
             if (nights.isNullOrEmpty()) {
-                details.text = error ?: "Nema preklapajućeg sna. Sinhronizuj GT2 u Huawei Health, proveri deljenje sna i izvore u Health Connect. Stariji podaci mogu biti nedostupni."
+                details.text = error ?: "Nema preklapajućeg sna. Sinhronizuj sat u aplikaciji ${settings.watch.companionApp}, proveri deljenje sna i izvore u Health Connect. Stariji podaci mogu biti nedostupni."
                 return@read
             }
             if (nights.size == 1) renderSleep(item, nights.first())
@@ -2314,7 +2331,7 @@ class MainActivity : Activity() {
         val durationSeconds = (plan.steps - 1) * plan.intervalSeconds
         testBurst.text = "Test alarma ×${plan.steps} (${durationSeconds} sekundi)"
         testBurst.isEnabled = true
-        testBurstStatus.text = "Test šalje maksimalni izabrani broj. GT 2 vibraciju proveri na satu."
+        testBurstStatus.text = "Test šalje maksimalni izabrani broj. Vibraciju proveri na satu."
         findViewById<TextView>(R.id.customAlarmSummary).text = plan.description() +
             "\nIzmene važe od sledeće sesije. Test proverava maksimum; ne menja jačinu motora sata."
     }
@@ -2349,7 +2366,7 @@ class MainActivity : Activity() {
         }
         panel.addView(escalation)
         panel.addView(TextView(this).apply {
-            text = "Počinje jednim upozorenjem; ako se detekcija nastavlja, naredne serije rastu do izabranog maksimuma. Posle 30 s bez detekcije vraća se na jedno. Kraći razmak ne garantuje svaku vibraciju GT 2."
+            text = "Počinje jednim upozorenjem; ako se detekcija nastavlja, naredne serije rastu do izabranog maksimuma. Posle 30 s bez detekcije vraća se na jedno. Kraći razmak ne garantuje svaku vibraciju sata."
             setTextColor(getColor(R.color.text_secondary))
         })
         fun save(plan: AlarmPlan) {
@@ -2475,30 +2492,25 @@ class MainActivity : Activity() {
         val check=ProductionReadiness.Check(mic,notificationPermission,
             selected!=null && selected.importance!=NotificationManager.IMPORTANCE_NONE && !groupBlocked,
             pm.isIgnoringBatteryOptimizations(packageName),pm.isPowerSaveMode,
-            nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,settings.watchConfirmed(now))
+            // DND only matters if the alarm channel is not allowed through it.
+            nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL && selected?.canBypassDnd()!=true,
+            settings.watchConfirmed(now))
         val (icon, title, subtitle) = when {
             check.blocked -> Triple(R.drawable.ic_ready_block, "Potrebno podešavanje",
                 "Mikrofon ili obaveštenja nisu dozvoljeni · dodirni za pomoć")
             check.caution -> Triple(R.drawable.ic_ready_warn, "Skoro spremno",
-                "Proveri bateriju, režim Ne uznemiravaj i sat · dodirni za pomoć")
+                ProductionReadiness.cautionReasons(check).joinToString(" · ") + " · dodirni za pomoć")
             else -> Triple(R.drawable.ic_ready_ok, "Sve je spremno", "Mikrofon, obaveštenja i sat provereni")
         }
         findViewById<android.widget.ImageView>(R.id.readyIcon).setImageResource(icon)
         findViewById<TextView>(R.id.readyTitle).text = title
         findViewById<TextView>(R.id.readySubtitle).text = subtitle
         findViewById<android.view.View>(R.id.readyRow).contentDescription = "$title. $subtitle"
-        val summary=findViewById<TextView>(R.id.setupStatus)
-        summary.text=when {
-            check.blocked -> "Potrebno podešavanje · mikrofon ili Android alarm nije spreman"
-            check.caution -> "Android alarm je dostupan · proveri bateriju, DND i sat"
-            else -> "Android provere uredne · test sata si ranije potvrdio"
-        }
-        summary.setTextColor(getColor(if(check.blocked) R.color.danger else if(check.caution) R.color.warning else R.color.primary))
         findViewById<Button>(R.id.confirmWatchButton).isEnabled =
             !MonitorService.isActive && !manualBurst.isRunning &&
             ProductionReadiness.confirmationValid(now,watchTestCompletedAt,watchTestCompletedFingerprint,fingerprint) &&
             now-watchTestCompletedAt <= 10*60*1000L
-        if (sectionStates[R.id.readinessPanel]==true) readinessStatus.text=evaluateReadiness()
+        if (currentTab == AppNavigation.SETUP) readinessStatus.text=evaluateReadiness()
     }
 
     private fun confirmWatchTest() {
@@ -2638,14 +2650,15 @@ class MainActivity : Activity() {
             openPermissionSettings(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         }
         row("${mark(watch)} Test vibracije sata") {
-            selectTab(0)
-            if (sectionStates[R.id.testsPanel] != true) findViewById<Button>(R.id.testsToggle).performClick()
+            permissionCenter?.dismiss()
+            selectTab(AppNavigation.SETUP)
             requirePermissionsThen("test_burst")
         }
-        row("Huawei Health · podešavanje sata") {
-            val launch = packageManager.getLaunchIntentForPackage("com.huawei.health")
-            if (launch != null) openPermissionSettings(launch)
-            else openPermissionSettings(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        row("Sat: ${settings.watchProfile?.label ?: "nije izabran"} · promeni") { permissionCenter?.dismiss(); chooseWatch() }
+        val watchApp = settings.watch.packages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        row("${settings.watch.companionApp.replaceFirstChar { it.uppercase() }} · podešavanje sata") {
+            if (watchApp != null) openPermissionSettings(watchApp)
+            else { toast(settings.watch.tip) }
         }
         row("Health Connect · opcionalno") {
             if (Build.VERSION.SDK_INT >= 34) openPermissionSettings(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
@@ -2693,10 +2706,11 @@ class MainActivity : Activity() {
         lines += when (nm.currentInterruptionFilter) {
             NotificationManager.INTERRUPTION_FILTER_ALL -> "✓ Android režim Ne uznemiravaj nije aktivan."
             NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> "ℹ Android režim Ne uznemiravaj nije poznat."
-            else -> "⚠ Android režim Ne uznemiravaj može ograničiti upozorenja."
+            else -> if (channel?.canBypassDnd() == true) "✓ Ne uznemiravaj je uključen, ali SnoreGuard alarm sme da prođe."
+                else "⚠ Ne uznemiravaj je uključen i može da utiša alarm. Dozvoli SnoreGuard kao izuzetak u podešavanjima Ne uznemiravaj."
         }
         if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
-            lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i Huawei Health. Proveri i automatsko pokretanje Huawei Health; nazivi zavise od verzije sistema."
+            lines += "ℹ Xiaomi/HyperOS: u podešavanjima aplikacije proveri Baterija → Bez ograničenja za SnoreGuard i ${settings.watch.companionApp}. Proveri i automatsko pokretanje; nazivi zavise od verzije sistema."
         }
         val hours = Settings.timeLabel(settings.windowStartMinutes) + "–" +
             Settings.timeLabel(settings.windowEndMinutes)
@@ -2709,10 +2723,10 @@ class MainActivity : Activity() {
         lines += if (settings.saveSnoreClips) {
             "ℹ Snimanje kratkih WAV isečaka je uključeno."
         } else "✓ Čuvanje zvuka je isključeno."
-        lines += "ℹ Huawei Health: proveri vezu sa GT 2, dozvolu pristupa obaveštenjima i da je SnoreGuard na listi aplikacija za obaveštenja. Na satu proveri DND. Pokreni test i potvrdi vibraciju svake poruke."
+        lines += "ℹ Sat: ${settings.watchProfile?.label ?: "nije izabran"} (${settings.watch.statusNote}). ${settings.watch.tip} Pokreni test i potvrdi vibraciju svake poruke."
         lines += if (settings.watchConfirmed()) "✓ Ručno si potvrdio sve vibracije u prethodnih 7 dana za isti plan."
             else "⚠ Nema sveže ručne potvrde testa za ovaj plan."
-        lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja Huawei Health i HyperOS nije moguće pouzdano proveriti iz SnoreGuard-a."
+        lines += "ℹ Android ne potvrđuje vibraciju sata. Podešavanja aplikacije ${settings.watch.companionApp} i sistema nije moguće pouzdano proveriti iz SnoreGuard-a."
         return lines.joinToString("\n")
     }
 

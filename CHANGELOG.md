@@ -1,3 +1,22 @@
+## v1.0.0-rc.29 — Simpler screens
+
+- Noć shows only what matters before sleep: readiness, the start button and last night's score with a link to the full report.
+- Priprema (tap the readiness row) holds the setup guide, the pre-sleep check, watch and microphone tests, and diagnostics in advanced mode.
+- Izveštaji switch between one night (score, night flow, recordings, doctor PDF, and one "Detalji noći" section) and trends (four charts; the rest in advanced mode).
+- Podešavanja are ordered by importance: schedule, watch and alarm, sensitivity, recording, appearance, backup, advanced mode last.
+
+## v1.0.0-rc.28 — Clearer score, cleaner buttons
+
+- The half ring now says what it is: "Skor hrkanja", the number, "od 100 · manje je bolje", ends labelled "tiho" and "glasno", and a correct headline ("Skoro bez hrkanja", "Malo hrkanja", "Umereno hrkanje", "Mnogo hrkanja").
+- Buttons are flat: the default Material press shadow drew a hard, clipped edge under the rounded shapes. The bottom-navigation highlight is an inset pill that no longer touches the bar edge.
+
+## v1.0.0-rc.27 — Any watch, not only Huawei GT 2
+
+- New "Sat" choice in Settings and in the setup guide: Huawei/Honor, Samsung Galaxy Watch, Wear OS, Amazfit, Xiaomi/Redmi, Garmin, or another watch. Guidance, the companion-app shortcut and readiness checks follow the chosen watch.
+- Only Huawei is marked as tested on real nights; every other watch says "treba proveriti" until someone confirms it. Changing the watch clears the old vibration confirmation.
+- "Skoro spremno" now names exactly what is missing (DND, battery saver, battery restriction, unconfirmed watch test). DND no longer warns when the SnoreGuard alarm channel may bypass it.
+- Installs that already have nights keep Huawei automatically. Texts no longer say "GT 2" where any watch applies.
+
 ## v1.0.0-rc.26 — Design C "Lavanda"
 
 - New look from proposal C: lavender background, violet accent, white cards with 26 dp corners and a soft shadow, pill-shaped navigation highlight. Night mode uses a deep violet variant of the same palette.

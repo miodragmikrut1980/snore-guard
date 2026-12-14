@@ -61,6 +61,14 @@ class Settings(context: Context) {
             prefs.getString("watch_confirmation_plan",null),
             ProductionReadiness.alarmFingerprint(alarmPlan,phoneVibration))
 
+    /** Null until the user picks a watch; installs that already have nights migrate to Huawei. */
+    var watchProfile: WatchProfile?
+        get() = WatchProfile.fromStored(prefs.getString("watch_profile", null))
+        set(value) { prefs.edit().apply { if (value == null) remove("watch_profile") else putString("watch_profile", value.name) }.apply() }
+
+    /** Profile used for guidance texts; a generic watch until one is chosen. */
+    val watch: WatchProfile get() = watchProfile ?: WatchProfile.OTHER
+
     var appearance: String
         get() = prefs.getString("appearance", "dark")?.takeIf { it in listOf("dark","light","system") } ?: "dark"
         set(value) { require(value in listOf("dark","light","system")); prefs.edit().putString("appearance",value).apply() }
