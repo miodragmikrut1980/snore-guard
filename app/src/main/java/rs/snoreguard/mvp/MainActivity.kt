@@ -2,8 +2,6 @@ package rs.snoreguard.mvp
 
 import kotlin.math.roundToInt
 
-private const val PRIVACY_POLICY_URL = "https://devlab.rs/snoreguard/privatnost/"
-
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -37,6 +35,8 @@ import java.text.SimpleDateFormat
 import java.time.LocalTime
 import java.util.Date
 import java.util.Locale
+
+private const val PRIVACY_POLICY_URL = "https://devlab.rs/snoreguard/privatnost/"
 
 class MainActivity : Activity() {
     private lateinit var store: SessionStore
