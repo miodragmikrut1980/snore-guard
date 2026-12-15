@@ -57,8 +57,10 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease
           test -s app/build/outputs/apk/release/app-release.apk
+          # Google Play takes the Android App Bundle, signed with the same upload key.
+          test -s app/build/outputs/bundle/release/app-release.aab
       - name: Verify release signature and expected certificate
         env:
           EXPECTED_CERT: ${{ secrets.SNOREGUARD_RELEASE_CERT_SHA256 }}
@@ -83,6 +85,7 @@ jobs:
           name: SnoreGuard-signed-release-${{ github.run_number }}
           path: |
             app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
             release-identity.txt
           if-no-files-found: error
           retention-days: 90

@@ -617,6 +617,9 @@
                 android:text="Prikazuje tehničke detalje i dodatne grafikone."
                 android:textSize="12sp" android:textColor="@color/text_secondary" />
         </LinearLayout>
+        <Button android:id="@+id/privacyPolicyButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="12dp" android:background="?android:attr/selectableItemBackground" android:text="Politika privatnosti"
+            android:textAllCaps="false" android:textSize="15sp" android:textColor="@color/primary" />
     </LinearLayout>
         </LinearLayout>
     </ScrollView>

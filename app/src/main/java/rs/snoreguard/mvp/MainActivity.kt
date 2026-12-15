@@ -2,6 +2,8 @@ package rs.snoreguard.mvp
 
 import kotlin.math.roundToInt
 
+private const val PRIVACY_POLICY_URL = "https://devlab.rs/snoreguard/privatnost/"
+
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -375,6 +377,11 @@ class MainActivity : Activity() {
         }
         findViewById<android.view.View>(R.id.nightTitleBox).setOnClickListener { pickNight() }
         findViewById<Button>(R.id.scoreHelpButton).setOnClickListener { showScoreHelp() }
+        findViewById<Button>(R.id.privacyPolicyButton).setOnClickListener {
+            // Opens the browser; the app itself has no internet permission.
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_POLICY_URL))) }
+                .onFailure { toast("Politika privatnosti: $PRIVACY_POLICY_URL") }
+        }
         findViewById<NightFlowChartView>(R.id.selectedNightFlow).onSlotTap = { from, to -> playClipNear(from, to) }
         reportSegment = savedInstanceState?.getInt("reportSegment", 0)?.coerceIn(0, 1) ?: 0
         findViewById<Button>(R.id.reportNightTab).setOnClickListener { showReportSegment(0) }

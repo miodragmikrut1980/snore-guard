@@ -1,3 +1,8 @@
+## v1.0.0-rc.36 — Ready for a Play closed test
+
+- "Politika privatnosti" at the bottom of Settings opens https://devlab.rs/snoreguard/privatnost/ in the browser (the app itself still has no internet permission). The page source is in docs/privacy/index.html.
+- The signed release workflow also builds the Android App Bundle (app-release.aab) that Google Play needs, signed with the same upload key.
+
 ## v1.0.0-rc.35 — Trends show the difference
 
 - Trend headline: "Prosek poslednjih 7 noći: 32 (prethodnih 7: 41)", a month line ("Decembar: prosek 31 · novembar 44") and the change against your baseline ("Hrkanje ovih 7 dana: −22% u odnosu na tvoju polaznu tačku (prve 3 noći)"). The baseline is drawn as a dashed line on the chart; the score definition lives in "Šta znači skor?".
