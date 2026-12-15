@@ -27,11 +27,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "rs.snoreguard.mvp"
+        // Permanent Play Store id; the Kotlin namespace stays rs.snoreguard.mvp.
+        applicationId = "rs.devlab.snoreguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 185
-        versionName = "1.0.0-rc.36"
+        versionCode = 186
+        versionName = "1.0.0-rc.37"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -53,7 +54,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Test builds install next to the Play version and say so in the launcher.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "SnoreGuard test"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "SnoreGuard"
             isMinifyEnabled = false
             if (privateReleaseConfigured) {
                 signingConfig = signingConfigs.getByName("privateRelease")

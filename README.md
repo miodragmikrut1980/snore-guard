@@ -1,6 +1,6 @@
 # SnoreGuard — Android + Huawei Watch GT 2
 
-**Current source version: 1.0.0-rc.36 (versionCode 185).** Android 8+; Kotlin; local offline YAMNet.
+**Current source version: 1.0.0-rc.37 (versionCode 186).** Android 8+; Kotlin; local offline YAMNet.
 
 ## RC16 status and release audit
 

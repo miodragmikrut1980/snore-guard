@@ -1,3 +1,9 @@
+## v1.0.0-rc.37 — Permanent Play id
+
+- Application id is now rs.devlab.snoreguard (permanent on Google Play); the Kotlin namespace stays rs.snoreguard.mvp. This installs as a new app: move nights with a ZIP backup.
+- Debug builds use rs.devlab.snoreguard.debug and are labelled "SnoreGuard test", so a test build and the Play version can sit side by side.
+- Signed release builds use the new upload key from GitHub Secrets (SNOREGUARD_RELEASE_*).
+
 ## v1.0.0-rc.36 — Ready for a Play closed test
 
 - "Politika privatnosti" at the bottom of Settings opens https://devlab.rs/snoreguard/privatnost/ in the browser (the app itself still has no internet permission). The page source is in docs/privacy/index.html.

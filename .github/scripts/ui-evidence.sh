@@ -5,18 +5,18 @@ set -euo pipefail
 ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell pm path rs.snoreguard.mvp
+adb shell pm path rs.devlab.snoreguard.debug
 # Grant runtime permissions before capturing the four application screens.
 # Otherwise first-launch Permission Center overlays each tab and duplicates evidence.
-adb shell pm grant rs.snoreguard.mvp android.permission.RECORD_AUDIO
-adb shell pm grant rs.snoreguard.mvp android.permission.POST_NOTIFICATIONS
+adb shell pm grant rs.devlab.snoreguard.debug android.permission.RECORD_AUDIO
+adb shell pm grant rs.devlab.snoreguard.debug android.permission.POST_NOTIFICATIONS
 mkdir -p ui-evidence
-adb shell am instrument -w -r rs.snoreguard.mvp.test/androidx.test.runner.AndroidJUnitRunner | tee ui-evidence/instrumentation.txt
+adb shell am instrument -w -r rs.devlab.snoreguard.debug.test/androidx.test.runner.AndroidJUnitRunner | tee ui-evidence/instrumentation.txt
 grep -Eq 'OK \([1-9][0-9]* tests?\)' ui-evidence/instrumentation.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' ui-evidence/instrumentation.txt
 for mode in light dark; do
   for screen in monitor stats clips settings; do
-    adb exec-out run-as rs.snoreguard.mvp cat "files/ui-evidence/${mode}_${screen}.png" > "ui-evidence/${mode}_${screen}.png"
+    adb exec-out run-as rs.devlab.snoreguard.debug cat "files/ui-evidence/${mode}_${screen}.png" > "ui-evidence/${mode}_${screen}.png"
   done
 done
 python3 - <<'PY'
