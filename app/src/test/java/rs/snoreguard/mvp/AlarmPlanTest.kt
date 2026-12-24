@@ -46,7 +46,10 @@ class AlarmPlanTest {
     @Test fun progressiveClimbsToSix() {
         val policy = ProgressiveAlarm(AlarmPlan(6,8,60,true))
         var last = 0
-        for (i in 0..7) { policy.observe(true,i*60_000L); last = policy.nextSeries(i*60_000L) }
+        for (i in 0..7) {
+            for (t in 0 until 60) policy.observe(true,i*60_000L + t*1_000L)
+            last = policy.nextSeries(i*60_000L + 59_000L)
+        }
         assertEquals(6,last)
     }
     @Test(expected=IllegalArgumentException::class) fun rejectsShortCooldown() { AlarmPlan(3,8,10) }
