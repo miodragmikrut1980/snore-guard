@@ -1,3 +1,7 @@
+## v1.0.0-rc.39 — 10 s spacing
+
+- Personalizuj alarm offers a 10 s spacing between watch notifications (8 s made the watch skip every other buzz in a field test).
+
 ## v1.0.0-rc.38 — Longer watch alarm
 
 - New "6× alarm" choice: up to 6 watch notifications in a row (8 s apart by default), which feels like one long alarm on the watch. The watch itself still decides how long each buzz is.

@@ -17,7 +17,7 @@ data class AlarmPlan(val steps: Int, val intervalSeconds: Int = 16,
 
     companion object {
         const val MAX_STEPS = 6
-        val INTERVALS = listOf(5, 8, 12, 16, 20)
+        val INTERVALS = listOf(5, 8, 10, 12, 16, 20)
         val COOLDOWNS = listOf(60, 90, 120, 180)
 
         /** Keeps the chosen count and spacing; raises the pause between series just enough for the series to fit. */
