@@ -1,6 +1,6 @@
-## v1.0.0-rc.39 — 10 s spacing
+## v1.0.0-rc.39 — Spacing slider
 
-- Personalizuj alarm offers a 10 s spacing between watch notifications (8 s made the watch skip every other buzz in a field test).
+- Personalizuj alarm: the spacing between watch notifications is now a slider, 5–20 s in 1 s steps (8 s made the watch skip every other buzz in a field test; 10 s was requested).
 
 ## v1.0.0-rc.38 — Longer watch alarm
 

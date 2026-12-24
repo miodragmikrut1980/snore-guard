@@ -36,6 +36,10 @@ class AlarmPlanTest {
         assertEquals(6,plan.steps)
         assertEquals(6,ProgressiveAlarm(plan).nextSeries(0))
     }
+    @Test fun sliderAllowsEverySecondFromFiveToTwenty() {
+        for (s in 5..20) assertEquals(s * 1_000L, AlarmPlan(6, s, 180).intervalMillis)
+    }
+    @Test(expected=IllegalArgumentException::class) fun rejectsSpacingAboveTwenty() { AlarmPlan(2,21,60) }
     @Test fun allowsTenSecondSpacing() {
         assertEquals(10_000L,AlarmPlan(6,10,90).intervalMillis)
         assertEquals(90,AlarmPlan.fitted(6,10,60,false).cooldownSeconds)

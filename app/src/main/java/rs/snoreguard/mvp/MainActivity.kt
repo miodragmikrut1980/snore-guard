@@ -16,6 +16,7 @@ import android.provider.Settings as AndroidSettings
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Spinner
+import android.widget.SeekBar
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -2444,8 +2445,22 @@ class MainActivity : Activity() {
             }
         }
         val steps = picker("Maksimalan broj upozorenja",(1..AlarmPlan.MAX_STEPS).map { it.toString() },current.steps-1)
-        val interval = picker("Razmak između upozorenja", AlarmPlan.INTERVALS.map { "$it s" },
-            AlarmPlan.INTERVALS.indexOf(current.intervalSeconds))
+        val intervalLabel = TextView(this).apply { setTextColor(getColor(R.color.text_primary)) }
+        fun showInterval(seconds: Int) { intervalLabel.text = "Razmak između upozorenja: $seconds s" }
+        showInterval(current.intervalSeconds)
+        panel.addView(intervalLabel)
+        val interval = SeekBar(this).apply {
+            max = AlarmPlan.INTERVAL_RANGE.last - AlarmPlan.INTERVAL_RANGE.first
+            progress = current.intervalSeconds - AlarmPlan.INTERVAL_RANGE.first
+            contentDescription = "Razmak između upozorenja u sekundama"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) =
+                    showInterval(value + AlarmPlan.INTERVAL_RANGE.first)
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+            panel.addView(this,LinearLayout.LayoutParams(-1,(48 * resources.displayMetrics.density).toInt()))
+        }
         val cooldown = picker("Između početaka serija", AlarmPlan.COOLDOWNS.map { "$it s" },
             AlarmPlan.COOLDOWNS.indexOf(current.cooldownSeconds))
         val escalation = Switch(this).apply {
@@ -2470,7 +2485,7 @@ class MainActivity : Activity() {
             .setPositiveButton("Sačuvaj") { _,_ ->
                 val chosenCooldown = AlarmPlan.COOLDOWNS[cooldown.selectedItemPosition]
                 val plan = AlarmPlan.fitted(steps.selectedItemPosition+1,
-                    AlarmPlan.INTERVALS[interval.selectedItemPosition],chosenCooldown,escalation.isChecked)
+                    interval.progress + AlarmPlan.INTERVAL_RANGE.first,chosenCooldown,escalation.isChecked)
                 save(plan)
                 if (plan.cooldownSeconds != chosenCooldown)
                     toast("Pauza između serija povećana na ${plan.cooldownSeconds} s da bi cela serija stala.")
