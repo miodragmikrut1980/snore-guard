@@ -6,7 +6,7 @@ fun interface BurstScheduler {
 }
 
 /**
- * Configurable 1-3-notification burst: default T+0, T+16s and T+32s.
+ * Configurable 1-6-notification burst: default T+0, T+16s and T+32s.
  * One instance is owned by the monitoring service; a separate instance handles the manual test.
  * All calls must be made from the same thread (Android main thread in production).
  * Cancellation invalidates already scheduled callbacks via a generation token.
@@ -20,7 +20,7 @@ class AlarmBurst(
     private val emit: (step: Int) -> Unit
 ) {
     init {
-        require(totalAlerts in 1..3) { "Supported alert series: 1-3 notifications" }
+        require(totalAlerts in 1..AlarmPlan.MAX_STEPS) { "Supported alert series: 1-${AlarmPlan.MAX_STEPS} notifications" }
         require(intervalMillis > 0L)
     }
     var isRunning: Boolean = false

@@ -2443,7 +2443,7 @@ class MainActivity : Activity() {
                 panel.addView(this,LinearLayout.LayoutParams(-1,-2))
             }
         }
-        val steps = picker("Maksimalan broj upozorenja",listOf("1","2","3"),current.steps-1)
+        val steps = picker("Maksimalan broj upozorenja",(1..AlarmPlan.MAX_STEPS).map { it.toString() },current.steps-1)
         val interval = picker("Razmak između upozorenja", AlarmPlan.INTERVALS.map { "$it s" },
             AlarmPlan.INTERVALS.indexOf(current.intervalSeconds))
         val cooldown = picker("Između početaka serija", AlarmPlan.COOLDOWNS.map { "$it s" },
@@ -2468,9 +2468,12 @@ class MainActivity : Activity() {
             .setNegativeButton("Otkaži",null)
             .setNeutralButton("Podrazumevano") { _,_ -> save(AlarmPlan(3)) }
             .setPositiveButton("Sačuvaj") { _,_ ->
-                save(AlarmPlan(steps.selectedItemPosition+1,
-                    AlarmPlan.INTERVALS[interval.selectedItemPosition],
-                    AlarmPlan.COOLDOWNS[cooldown.selectedItemPosition],escalation.isChecked))
+                val chosenCooldown = AlarmPlan.COOLDOWNS[cooldown.selectedItemPosition]
+                val plan = AlarmPlan.fitted(steps.selectedItemPosition+1,
+                    AlarmPlan.INTERVALS[interval.selectedItemPosition],chosenCooldown,escalation.isChecked)
+                save(plan)
+                if (plan.cooldownSeconds != chosenCooldown)
+                    toast("Pauza između serija povećana na ${plan.cooldownSeconds} s da bi cela serija stala.")
             }.show()
     }
 
@@ -2523,11 +2526,17 @@ class MainActivity : Activity() {
                     renderSegments()
                 }
             }
-        listOf(R.id.alarmGentle to AlertMode.GENTLE, R.id.alarmNormal to AlertMode.NORMAL, R.id.alarmStrong to AlertMode.STRONG)
+        listOf(R.id.alarmGentle to AlertMode.GENTLE, R.id.alarmNormal to AlertMode.NORMAL,
+            R.id.alarmStrong to AlertMode.STRONG, R.id.alarmLong to AlertMode.ALARM)
             .forEach { (id, mode) ->
                 findViewById<Button>(id).setOnClickListener {
                     if (::manualBurst.isInitialized && manualBurst.isRunning) return@setOnClickListener
-                    settings.alertMode = mode
+                    if (mode == AlertMode.ALARM) {
+                        // Alarm feel: six buzzes close together (8 s apart unless a shorter spacing is already set).
+                        val current = settings.alarmPlan
+                        settings.alarmPlan = AlarmPlan.fitted(6, minOf(current.intervalSeconds, 8),
+                            current.cooldownSeconds, current.progressive)
+                    } else settings.alertMode = mode
                     alertModeSpinner.setSelection(mode.ordinal)
                     configureTestBurst()
                     renderSegments()
@@ -2561,11 +2570,14 @@ class MainActivity : Activity() {
         paint(R.id.alarmGentle, mode == AlertMode.GENTLE)
         paint(R.id.alarmNormal, mode == AlertMode.NORMAL)
         paint(R.id.alarmStrong, mode == AlertMode.STRONG)
+        paint(R.id.alarmLong, mode.steps > 3)
         findViewById<TextView>(R.id.alarmHint).text = when (mode) {
             AlertMode.GENTLE -> "Jedna vibracija na satu za svako hrkanje."
             AlertMode.NORMAL -> "Dve vibracije u razmaku od ${plan.intervalSeconds} s."
             AlertMode.STRONG -> "Tri vibracije u razmaku od ${plan.intervalSeconds} s."
-        } + " Sledeća vibracija najranije posle ${plan.cooldownSeconds} s."
+            AlertMode.FOUR, AlertMode.FIVE, AlertMode.ALARM ->
+                "${plan.steps} vibracija zaredom, na ${plan.intervalSeconds} s, kao alarm. Isprobaj na satu: ako stižu prebrzo, sat neke spoji ili preskoči."
+        } + " Sledeća serija najranije posle ${plan.cooldownSeconds} s."
     }
 
     private fun refreshReadiness() {
@@ -2613,7 +2625,7 @@ class MainActivity : Activity() {
         val steps = settings.alarmPlan.steps
         AlertDialog.Builder(this).setTitle("Da li je sat zavibrirao?")
             .setMessage(if (steps == 1) "SnoreGuard je poslao 1 vibraciju. Potvrdi samo ono što si osetio na satu."
-                else "SnoreGuard je poslao $steps vibracije. Odgovori „Da“ samo ako je sat zavibrirao svaki put.")
+                else "SnoreGuard je poslao $steps ${if (steps <= 4) "vibracije" else "vibracija"}. Odgovori „Da“ samo ako je sat zavibrirao svaki put.")
             .setNegativeButton("Ne") { _,_ ->
                 settings.clearWatchConfirmation(); refreshReadiness(); updateWatchChoice()
                 toast(settings.watch.tip)

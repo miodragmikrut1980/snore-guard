@@ -19,6 +19,8 @@ class ProfilesTest {
         assertEquals(1, AlertMode.GENTLE.steps)
         assertEquals(2, AlertMode.NORMAL.steps)
         assertEquals(3, AlertMode.STRONG.steps)
+        assertEquals(6, AlertMode.ALARM.steps)
+        assertEquals((1..AlarmPlan.MAX_STEPS).toList(), AlertMode.values().map { it.steps })
         AlertMode.values().forEach { assertEquals(16_000L, it.intervalMillis) }
     }
 }

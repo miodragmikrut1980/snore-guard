@@ -481,6 +481,10 @@
                 <Button android:id="@+id/alarmStrong" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:minHeight="46dp" android:layout_marginStart="6dp" android:text="3×" android:textAllCaps="false"
                     android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary" />
+                <Button android:id="@+id/alarmLong" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:minHeight="46dp" android:layout_marginStart="6dp" android:text="6× alarm" android:textAllCaps="false"
+                    android:textSize="14sp" android:textColor="@color/text_primary" android:background="@drawable/bg_secondary"
+                    android:contentDescription="Alarm, 6 vibracija zaredom" />
             </LinearLayout>
             <TextView android:id="@+id/alarmHint" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp" android:textSize="13sp" android:textColor="@color/text_secondary" />

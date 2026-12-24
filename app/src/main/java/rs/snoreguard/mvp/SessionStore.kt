@@ -58,7 +58,7 @@ class SessionStore(context: Context) {
             .put("threshold", sensitivity.modelThreshold.toDouble())
             .put("alertMode", mode.name)
             .put("alarmPlanV1", encodeAlarmPlan(plan))
-            .put("plannedSeriesV1", JSONObject().put("1",0).put("2",0).put("3",0))
+            .put("plannedSeriesV1", JSONObject().apply { for (s in 1..AlarmPlan.MAX_STEPS) put(s.toString(), 0) })
             .put("analysedFrames", 0)
             .put("maxInferenceGapMs", 0)
             .put("inferenceGaps5s", 0)
@@ -144,7 +144,7 @@ class SessionStore(context: Context) {
     }
 
     fun recordPlannedSeries(steps: Int) = synchronized(lock) {
-        if (steps !in 1..3) return@synchronized
+        if (steps !in 1..AlarmPlan.MAX_STEPS) return@synchronized
         val active = activeOrNull() ?: return@synchronized
         val counts = active.optJSONObject("plannedSeriesV1") ?: return@synchronized
         val key = steps.toString()

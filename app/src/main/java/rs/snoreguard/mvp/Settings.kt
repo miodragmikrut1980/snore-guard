@@ -33,7 +33,7 @@ class Settings(context: Context) {
         set(value) { prefs.edit().putString("alert_mode", value.name).apply() }
 
     var alarmPlan: AlarmPlan
-        get() = AlarmPlan(alertMode.steps,
+        get() = AlarmPlan.fitted(alertMode.steps,
             prefs.getInt("alarm_interval", 16).takeIf { it in AlarmPlan.INTERVALS } ?: 16,
             prefs.getInt("alarm_cooldown", 60).takeIf { it in AlarmPlan.COOLDOWNS } ?: 60,
             prefs.getBoolean("alarm_progressive", false))

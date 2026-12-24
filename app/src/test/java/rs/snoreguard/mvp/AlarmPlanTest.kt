@@ -30,7 +30,25 @@ class AlarmPlanTest {
         assertEquals(1,policy.nextSeries(0))
         assertEquals(1,policy.nextSeries(60_000))
     }
-    @Test(expected=IllegalArgumentException::class) fun rejectsExcessiveSteps() { AlarmPlan(4) }
+    @Test(expected=IllegalArgumentException::class) fun rejectsExcessiveSteps() { AlarmPlan(7) }
+    @Test fun allowsAlarmLikeSeriesOfSix() {
+        val plan = AlarmPlan(6,8,60)
+        assertEquals(6,plan.steps)
+        assertEquals(6,ProgressiveAlarm(plan).nextSeries(0))
+    }
+    @Test fun allowsFiveSecondSpacing() { assertEquals(5_000L,AlarmPlan(6,5,60).intervalMillis) }
+    @Test fun fittedRaisesCooldownWhenSeriesIsLong() {
+        assertEquals(120,AlarmPlan.fitted(6,20,60,false).cooldownSeconds)
+        assertEquals(60,AlarmPlan.fitted(6,8,60,false).cooldownSeconds)
+        assertEquals(90,AlarmPlan.fitted(3,8,90,true).cooldownSeconds)
+        assertTrue(AlarmPlan.fitted(3,8,90,true).progressive)
+    }
+    @Test fun progressiveClimbsToSix() {
+        val policy = ProgressiveAlarm(AlarmPlan(6,8,60,true))
+        var last = 0
+        for (i in 0..7) { policy.observe(true,i*60_000L); last = policy.nextSeries(i*60_000L) }
+        assertEquals(6,last)
+    }
     @Test(expected=IllegalArgumentException::class) fun rejectsShortCooldown() { AlarmPlan(3,8,10) }
     @Test(expected=IllegalArgumentException::class) fun rejectsUnsupportedSpacing() { AlarmPlan(3,1,60) }
 }

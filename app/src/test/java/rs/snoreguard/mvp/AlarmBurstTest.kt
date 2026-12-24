@@ -117,4 +117,13 @@ class AlarmBurstTest {
         timer.advanceTo(20_000L)
         assertEquals(1, called)
     }
+
+    @Test fun sixStepSeriesEmitsEveryStep() {
+        val timer = VirtualTimer()
+        val emitted = mutableListOf<Pair<Int, Long>>()
+        val burst = AlarmBurst(timer, { true }, totalAlerts = 6, intervalMillis = 8_000L) { step -> emitted.add(step to timer.now) }
+        assertTrue(burst.start())
+        timer.advanceTo(60_000L)
+        assertEquals((1..6).map { it to (it - 1) * 8_000L }, emitted)
+    }
 }

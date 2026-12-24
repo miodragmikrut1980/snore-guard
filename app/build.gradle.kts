@@ -31,8 +31,8 @@ android {
         applicationId = "rs.devlab.snoreguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 186
-        versionName = "1.0.0-rc.37"
+        versionCode = 187
+        versionName = "1.0.0-rc.38"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

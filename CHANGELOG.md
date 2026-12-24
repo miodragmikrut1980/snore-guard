@@ -1,3 +1,9 @@
+## v1.0.0-rc.38 — Longer watch alarm
+
+- New "6× alarm" choice: up to 6 watch notifications in a row (8 s apart by default), which feels like one long alarm on the watch. The watch itself still decides how long each buzz is.
+- Personalizuj alarm now allows 1–6 notifications and a 5 s spacing; if a long series would not fit, the pause between series is raised automatically.
+- The watch test sends the full series and asks whether every buzz arrived.
+
 ## v1.0.0-rc.37 — Permanent Play id
 
 - Application id is now rs.devlab.snoreguard (permanent on Google Play); the Kotlin namespace stays rs.snoreguard.mvp. This installs as a new app: move nights with a ZIP backup.

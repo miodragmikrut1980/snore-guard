@@ -5,7 +5,7 @@ package rs.snoreguard.mvp
 data class AlarmPlan(val steps: Int, val intervalSeconds: Int = 16,
                      val cooldownSeconds: Int = 60, val progressive: Boolean = false) {
     init {
-        require(steps in 1..3)
+        require(steps in 1..MAX_STEPS)
         require(intervalSeconds in INTERVALS)
         require(cooldownSeconds in COOLDOWNS)
         require(cooldownSeconds >= (steps-1)*intervalSeconds + 20)
@@ -16,8 +16,16 @@ data class AlarmPlan(val steps: Int, val intervalSeconds: Int = 16,
         if (progressive && steps > 1) " · postepeno" else ""
 
     companion object {
-        val INTERVALS = listOf(8, 12, 16, 20)
+        const val MAX_STEPS = 6
+        val INTERVALS = listOf(5, 8, 12, 16, 20)
         val COOLDOWNS = listOf(60, 90, 120, 180)
+
+        /** Keeps the chosen count and spacing; raises the pause between series just enough for the series to fit. */
+        fun fitted(steps: Int, intervalSeconds: Int, cooldownSeconds: Int, progressive: Boolean): AlarmPlan {
+            val needed = (steps - 1) * intervalSeconds + 20
+            val cooldown = COOLDOWNS.filter { it >= cooldownSeconds && it >= needed }.minOrNull() ?: COOLDOWNS.last()
+            return AlarmPlan(steps, intervalSeconds, cooldown, progressive)
+        }
     }
 }
 
